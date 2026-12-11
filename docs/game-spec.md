@@ -80,9 +80,10 @@ Consequences:
 
 ## Outcomes and scoring
 
-| Result | Score for the winner | Score for the loser |
+| Result | Score for X | Score for O |
 |---|---|---|
-| Win | +1 | −1 |
+| X wins | +1 | −1 |
+| O wins | −1 | +1 |
 | Draw | 0 | 0 |
 
 The two players' scores always sum to zero. A game never ends any other way: the rules include no resignation, time control, move limit, or repetition rule. Repetition cannot happen anyway, because every move adds a mark.
@@ -93,6 +94,6 @@ These facts follow from the rules above. They are listed so nobody has to re-der
 
 - **Game length.** A game lasts at least 3 plies and at most `N²` plies. The earliest possible win is X's second move, ply 3: X, then O next to it, then X on the far side of that O.
 - **Who fills the last cell.** When `N²` is even (for example `N = 12`, 144 cells), O makes the last possible move. When it is odd, X does.
-- **Draws are possible.** A full board without any pattern exists for every `N` from 3 to 12, checked with a SAT solver. For `N = 12`, one example is rows 0–5 all X and rows 6–11 all O. Any full board without a pattern can be reached through legal play, because positions along the way contain a subset of its marks and therefore no pattern.
+- **Draws are possible.** For every `N` from 3 to 12, a SAT solver found a full board with no pattern, ⌈N²/2⌉ X marks and ⌊N²/2⌋ O marks. Those are the only counts legal play can produce. For `N = 12`, one example is rows 0–5 all X and rows 6–11 all O. Any full board with those counts and no pattern can be reached through legal play. Play its marks in any order that alternates X and O: every position along the way holds a subset of its marks, so none contains a pattern.
 - **Board symmetry.** The rules are unchanged under the 8 symmetries of the square: 4 rotations, each with or without a reflection. A position and its image under any of these have the same game-theoretic value.
-- **Mark symmetry.** The pattern rule treats X and O identically. Swap every X with O, every O with X, and the player to move. The value for the player to move stays the same. Positions can therefore be represented from the mover's perspective ("my marks" and "opponent's marks"). Mark identity matters only for knowing who moved first.
+- **Mark symmetry.** The pattern rule treats X and O identically, so the game's future depends only on which marks belong to the player to move and which to the opponent, not on which of them is X. Positions can therefore be represented from the mover's perspective ("my marks" and "opponent's marks") without losing information. This holds only for that mover-relative representation. Swapping X and O on an actual board usually produces mark counts that legal play can't reach.
