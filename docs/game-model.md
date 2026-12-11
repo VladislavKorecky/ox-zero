@@ -1,6 +1,16 @@
-# Engine notes
+# Game model
 
-This document covers how the engine represents OXOX and the facts about the game that follow from its rules. The rules themselves are in [game rules](game-rules.md). If this document and the rules ever disagree, the rules win.
+This document describes OXOX as a formal model: what kind of game it is, how the engine represents it, and what follows from the rules. The rules themselves are in [game rules](game-rules.md). If the two documents ever disagree, the rules win.
+
+## Classification
+
+- **Two-player and zero-sum:** one player's win is the other's loss, and a draw scores zero for both.
+- **Sequential:** the players strictly alternate moves.
+- **Perfect information:** both players see the whole board at all times.
+- **Deterministic:** there is no chance; only the players' choices decide the game.
+- **Finite:** every move fills a cell, so a game ends in at most `N²` moves. Positions can never repeat.
+- **No outside endings:** the rules include no resignation, time limit, move limit, or swap rule to make up for X moving first. A game ends only with a pattern or a full board.
+- **One win per move:** a move that creates several patterns at once still counts as a single win.
 
 ## Board size
 
