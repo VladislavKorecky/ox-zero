@@ -2,4 +2,5 @@
 An AlphaZero engine that learns to master OXOX through self-play.
 
 ## Docs
-- [Game specification](docs/game-spec.md): the complete rules of OXOX, including the board-size parameter, the win and draw conditions, and the facts that follow from them.
+- [Game rules](docs/game-rules.md): the complete rules of OXOX, written so anyone can play it on paper.
+- [Engine notes](docs/engine-notes.md): how the engine represents the game (board size, coordinates, win detection, scoring), plus facts that follow from the rules.
