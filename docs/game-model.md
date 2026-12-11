@@ -1,6 +1,6 @@
 # Game model
 
-This document describes OXOX as a formal model: what kind of game it is, how the engine represents it, and what follows from the rules. The rules themselves are in [game rules](game-rules.md). If the two documents ever disagree, the rules win.
+This document describes OXOX as a formal model: what kind of game it is, how the engine represents it, and what follows from the rules. The rules themselves are in [game rules](game-rules.md). If the two documents ever disagree, the rules take precedence.
 
 ## Classification
 
