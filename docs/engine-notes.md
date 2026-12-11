@@ -14,7 +14,7 @@ The engine takes the board size as a parameter `N`, giving an `N × N` board. Th
 
 ## Side to move
 
-Because turns alternate strictly, the board alone tells you whose turn it is. X is to move when X and O have equally many marks. O is to move when X has one more.
+Because turns alternate strictly, the board alone tells you whose turn it is, as long as the game is still running. A board with a pattern, or a full board, has nobody to move. X is to move when X and O have equally many marks. O is to move when X has one more.
 
 ## Lines and pattern detection
 
