@@ -9,7 +9,7 @@ This document describes OXOX as a formal model: what kind of game it is, how the
 - **Perfect information:** both players see the whole board at all times.
 - **Deterministic:** there is no chance; only the players' choices decide the game.
 - **Finite:** every move fills a cell, so a game ends in at most `N²` moves. Positions can never repeat.
-- **No outside endings:** the rules include no resignation, time limit, move limit, or swap rule to make up for X moving first. A game ends only with a pattern or a full board.
+- **Ways a game ends:** a pattern, a full board, a resignation, or a player running out of time. There is no move limit, and no swap rule to make up for X moving first.
 - **One win per move:** a move that creates several patterns at once still counts as a single win.
 
 ## Board size
@@ -20,7 +20,7 @@ The engine takes the board size as a parameter `N`, giving an `N × N` board. Th
 
 - A cell is addressed as `(row, col)`, zero-indexed. `row` counts from 0 at the top and `col` from 0 at the left, so both lie in `0 … N−1`.
 - A cell's **flat index** is `row · N + col`, in `0 … N²−1`. A move is identified by the flat index of the cell it fills: its **action index**.
-- Turns are counted in **plies**, starting at 1. X moves on odd plies and O on even plies.
+- A position's **ply** is the number of moves made so far, so the empty starting board is ply 0. X moves from even plies and O from odd plies.
 
 ## Side to move
 
@@ -55,7 +55,7 @@ A triple is a pattern when its outer cells hold the same mark and its middle cel
 
 These facts follow from the rules. They are listed here so nobody has to re-derive them.
 
-- **Game length.** A game lasts at least 3 plies and at most `N²`. The earliest possible win is on ply 3: X plays, O plays next to it, then X plays on the far side of that O.
+- **Game length.** Without resignation or timeout, a game lasts at least 3 moves and at most `N²`. The earliest possible win is the third move, played from ply 2: X plays, O plays next to it, then X plays on the far side of that O.
 - **Who fills the last cell.** When `N²` is even (as with `N = 12`, 144 cells), O makes the last possible move. When it is odd, X does.
 - **Draws are possible for every `N`.** A full board from legal play has ⌈N²/2⌉ X marks and ⌊N²/2⌋ O marks. Fill the first ⌈N²/2⌉ cells in flat-index order with X and the rest with O. Every direction steps to a higher flat index, so along any line the marks switch from X to O at most once, and no pattern can form. For `N = 12`, this gives rows 0–5 all X and rows 6–11 all O. Any full board with those counts and no pattern can be reached through legal play. Play its marks in any order that alternates X and O: every position along the way holds a subset of its marks, so none contains a pattern.
 - **Board symmetry.** The rules are unchanged under the 8 symmetries of the square: 4 rotations, each with or without a reflection. A position and its image under any of these have the same game-theoretic value.
