@@ -8,4 +8,5 @@
 
 # Minimal first
 - Implement each feature in its simplest working form. Leave out optimizations, generalizations and extra options until a measured or stated need asks for them.
-- When you knowingly take a shortcut, such as an inefficient algorithm or a missing edge case, mark it with a `TODO:` comment that says what's suboptimal and proposes the improvement. These comments are the backlog for later incremental work.
+- Minimal never means incorrect: always handle everything the rules and specs define, edge cases included.
+- When you knowingly take a shortcut, such as an inefficient algorithm or a hard-coded value, mark it with a `TODO:` comment that says what's suboptimal and proposes the improvement. These comments are the backlog for later incremental work.
