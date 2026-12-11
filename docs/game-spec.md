@@ -20,7 +20,7 @@ With `N < 3`, no line of three cells fits on the board, so every game would be a
 
 - The board is an `N × N` grid of cells. Each cell is empty, holds an `X`, or holds an `O`.
 - A cell is addressed as `(row, col)`, zero-indexed: `row` counts from 0 at the top and `col` from 0 at the left, so both lie in `0 … N−1`.
-- A cell also has a flat index `row · N + col`, in `0 … N²−1`. Moves are numbered the same way.
+- A cell also has a flat index `row · N + col`, in `0 … N²−1`. A move is identified by the flat index of the cell it fills (its *action index*). Turns are counted separately, in plies.
 - The board's edges are hard edges: lines do not wrap around to the other side.
 
 ## Players
@@ -59,7 +59,7 @@ The **lines** are the four directions, given as `(Δrow, Δcol)`:
 | Diagonal | `(1, 1)` |
 | Anti-diagonal | `(1, −1)` |
 
-Cells `c`, `c + d`, `c + 2d` form a candidate triple for a starting cell `c` and a direction `d`, provided all three cells lie on the board. The cells must be adjacent: gaps are not allowed, and empty cells never form part of a pattern.
+Cells `c`, `c + d`, `c + 2d` form a candidate triple for a starting cell `c` and a direction `d`, provided all three cells lie on the board. Here `c` and `d` are `(row, col)` pairs added component-wise, and a cell lies on the board only if both of its components are in `0 … N−1`. Adding offsets to flat indices would wrap around the edges, which the rules forbid. The cells must be adjacent: gaps are not allowed, and empty cells never form part of a pattern.
 
 Runs longer than three (such as `X O X O`) are not a separate case. They contain a pattern, and the game ended when the first such pattern appeared.
 
@@ -94,6 +94,6 @@ These facts follow from the rules above. They are listed so nobody has to re-der
 
 - **Game length.** A game lasts at least 3 plies and at most `N²` plies. The earliest possible win is X's second move, ply 3: X, then O next to it, then X on the far side of that O.
 - **Who fills the last cell.** When `N²` is even (for example `N = 12`, 144 cells), O makes the last possible move. When it is odd, X does.
-- **Draws are possible.** For every `N` from 3 to 12, a SAT solver found a full board with no pattern, ⌈N²/2⌉ X marks and ⌊N²/2⌋ O marks. Those are the only counts legal play can produce. For `N = 12`, one example is rows 0–5 all X and rows 6–11 all O. Any full board with those counts and no pattern can be reached through legal play. Play its marks in any order that alternates X and O: every position along the way holds a subset of its marks, so none contains a pattern.
+- **Draws are possible for every `N`.** A full board from legal play has ⌈N²/2⌉ X marks and ⌊N²/2⌋ O marks. Fill the first ⌈N²/2⌉ cells in flat-index order with X and the rest with O. Every direction steps to a higher flat index, so along any line the marks switch from X to O at most once, and no pattern can form. For `N = 12`, this gives rows 0–5 all X and rows 6–11 all O. Any full board with those counts and no pattern can be reached through legal play. Play its marks in any order that alternates X and O: every position along the way holds a subset of its marks, so none contains a pattern.
 - **Board symmetry.** The rules are unchanged under the 8 symmetries of the square: 4 rotations, each with or without a reflection. A position and its image under any of these have the same game-theoretic value.
-- **Mark symmetry.** The pattern rule treats X and O identically, so the game's future depends only on which marks belong to the player to move and which to the opponent, not on which of them is X. Positions can therefore be represented from the mover's perspective ("my marks" and "opponent's marks") without losing information. This holds only for that mover-relative representation. Swapping X and O on an actual board usually produces mark counts that legal play can't reach.
+- **Mark symmetry.** The pattern rule treats X and O identically, so the game's future depends only on which marks belong to the player to move and which to the opponent, not on which of them is X. Positions can therefore be represented from the mover's perspective ("my marks" and "opponent's marks") without losing information. This holds only for that mover-relative representation. On an actual board, swapping X and O gives a legal position only when X is to move (equal counts). When O is to move, the swapped board has more O marks than X marks, which legal play never produces.
