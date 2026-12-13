@@ -8,7 +8,7 @@ How to talk to the engine. What it is on the inside is in [architecture](archite
 |---|---|---|
 | `ox-zero analyse` | Searches a position and reports the best move and its evaluation. | Yes |
 | `ox-zero status` | Reports whose turn it is, the result and the legal moves. Pure rules, no search. | No |
-| `ox-zero` (bare) | Reserved for [persistent mode](upgrades.md#persistent-mode). Until then it prints help and exits with code 2. | — |
+| `ox-zero` (bare) | Prints help and exits with code 2. | — |
 
 Every invocation is single-shot: it reads its flags, answers, and exits. Inputs are set with flags only.
 
@@ -23,12 +23,12 @@ Every invocation is single-shot: it reads its flags, answers, and exits. Inputs 
 
 Without `--position`, the start is the empty board: of the model's size for `analyse`, 12×12 for `status`.
 
-**Validity.** A position is valid when it could arise from legal play:
+**Validity.** The engine checks only what it needs to work correctly:
 
-- X has as many marks as O, or exactly one more.
-- It contains no pattern, or every pattern passes through one common cell holding the mark of the player who moved last (X if X has more marks, otherwise O). That covers a single winning move that creates several patterns at once.
+- The cell count, as above.
+- X has as many marks as O, or exactly one more. Otherwise there is no side to move.
 
-A finished game (a pattern or a full board) is valid. Commands report its result instead of an error.
+Positions that legal play can't produce but that are harmless, such as a board with several patterns, are accepted without further checks. A board with any pattern is a finished game, won by the player who moved last (X if X has more marks, otherwise O). A full board without a pattern is a draw. Commands report a finished game's result instead of an error.
 
 ## Moves
 
@@ -42,9 +42,12 @@ The moves are played in order on top of `--position` (or the empty board), start
 
 ## Search limits
 
+A search runs simulations one after another: each walks down the search tree, evaluates one new position with the network, and updates the tree. Limits say when to stop and answer with the best move found:
+
 - `--sims K`: stop after `K ≥ 1` simulations.
-- `--time S`: stop after `S > 0` seconds (a flat time per move).
-- Both given: stop at whichever comes first. Neither given: a default simulation budget.
+- `--time MS`: stop once `MS > 0` milliseconds have passed. The limit applies to this one call. The engine knows nothing about a game clock, so a frontend playing timed games decides how much time to give each move.
+- Both given: stop at whichever comes first.
+- Neither given: 800 simulations, AlphaZero's per-move budget.
 
 ## Other flags
 
@@ -53,13 +56,13 @@ The moves are played in order on top of `--position` (or the empty board), start
 | `--position STR` | Starting position (see above). | empty board | all |
 | `--moves M…` | Moves played on top of it (see above). | none | all |
 | `--format text\|json` | Output format. | `text` | all |
-| `--sims K`, `--time S` | Search limits (see above). | default budget | `analyse` |
+| `--sims K`, `--time MS` | Search limits (see above). | 800 simulations, no time limit | `analyse` |
 | `--seed INT` | Seed for every random choice in the search. | random | `analyse` |
 | `--model PATH` | Weights file. | default location | `analyse` |
 | `--device auto\|cpu\|mps\|cuda` | Where the network runs. | `auto` | `analyse` |
 | `--verbosity 0\|1\|2` | How much to report (see below). | `1` | `analyse` |
 | `--stream` | Report progress during the search, not only at the end. | off | `analyse` |
-| `--stream-interval S` | Seconds between progress reports, `S > 0`. Only with `--stream`. | sensible default | `analyse` |
+| `--stream-interval MS` | Milliseconds between progress reports, `MS > 0`. Only with `--stream`. | 100 | `analyse` |
 
 A flag given to a command it doesn't apply to is a `usage_error`.
 
@@ -92,7 +95,7 @@ When a request has several problems, the first check to fail decides the error. 
 | 0 | — | Success, including reporting a finished game. |
 | 1 | `internal_error` | A bug in the engine. |
 | 2 | `usage_error` | Unknown command or bad flags. |
-| 3 | `invalid_position` | The position string is malformed or can't arise from legal play. |
+| 3 | `invalid_position` | The cell count isn't a valid board, or the mark counts leave no side to move. |
 | 4 | `illegal_move` | A move in `--moves` is malformed or illegal. |
 | 5 | `model_error` | The weights can't be loaded or don't match the board size. |
 | 6 | `device_unavailable` | The requested device isn't available. |
