@@ -15,11 +15,11 @@ Reusing the search tree from the previous move makes the engine stronger for the
 
 Each single-shot call pays for starting Python, importing PyTorch and loading the model, an estimated 1.5–3 s. Persistent mode removes that cost for frontends that ask many questions:
 
-- Bare `ox-zero` starts it. The process loads once, then reads one request per line from stdin, in the same syntax as a single-shot call without the program name (`analyse --position … --sims 800`), and writes each answer to stdout.
+- Bare `ox-zero` starts it. The process loads once, then reads one request per line from stdin, in the same syntax as a single-shot call without the program name (`analyse --position … --sims 800`), and writes each answer to stdout. Lines are split into arguments with shell quoting rules, so a position containing spaces must be quoted, and a request must fit on one line.
 - Errors are reported per request and don't end the process. End of input ends it.
 - When stdin is an interactive terminal, the engine prints a one-line greeting to stderr, so a bare `ox-zero` typed by accident doesn't look frozen.
 
-A background daemon that ordinary single-shot commands connect to was considered and rejected. It needs sockets, stale-state recovery and version checks, and it would only help people typing commands by hand, who barely notice the startup cost.
+There is no background daemon that single-shot commands connect to. It would need sockets, stale-state recovery and version checks, and it would only help people typing commands by hand, who barely notice the startup cost.
 
 ## Faster inference runtime
 

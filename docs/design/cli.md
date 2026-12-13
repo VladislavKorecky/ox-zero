@@ -18,7 +18,7 @@ Every invocation is single-shot: it reads its flags, answers, and exits. Inputs 
 
 - `X` or `x` is an X mark, `O` or `o` is an O mark, `_` is an empty cell.
 - Every other character is ignored, so people can write `/`, spaces or newlines for readability: `X_O_…/____…`.
-- The number of cells must be a perfect square `N² ≥ 9`. `N` is read from the string. `analyse` also requires `N` to match the model's board size.
+- The number of cells must be a perfect square `N² ≥ 9`. `N` is read from the string. `analyse` also requires `N` to match the model's board size; a mismatch is a `model_error`.
 - Side to move, ply and result all follow from the board, so the string carries nothing else.
 
 Without `--position`, the start is the empty board: of the model's size for `analyse`, 12×12 for `status`.
@@ -38,7 +38,7 @@ A move is written `row,col`, zero-indexed from the top left, e.g. `5,7`. `--move
 ox-zero analyse --position <start> --moves 5,5 5,6 6,6
 ```
 
-The moves are played in order on top of `--position` (or the empty board), starting with whoever is to move there. Every move is checked: an occupied or off-board cell, or a move after the game has ended, is an error that names the move. Unlike position strings, moves are parsed strictly. A malformed move is an error, not skipped, because a dropped move would change whose turn it is for every move after it.
+The moves are played in order on top of `--position` (or the empty board), starting with whoever is to move there. Every move is checked: an occupied or off-board cell (including negative coordinates such as `-1,3`), or a move after the game has ended, is an `illegal_move` error that names the move. Unlike position strings, moves are parsed strictly. A malformed move is an error, not skipped, because a dropped move would change whose turn it is for every move after it.
 
 ## Search limits
 
@@ -56,7 +56,7 @@ The moves are played in order on top of `--position` (or the empty board), start
 | `--format text\|json` | Output format. | `text` |
 | `--verbosity 0\|1\|2` | How much to report (see below). | `1` |
 | `--stream` | Report progress during the search, not only at the end. | off |
-| `--stream-interval MS` | Time between progress reports. | sensible default |
+| `--stream-interval S` | Seconds between progress reports. | sensible default |
 
 ## Output
 
@@ -70,15 +70,15 @@ Answers go to stdout, in the format chosen with `--format`.
 | 1 | Also the evaluation and the game status. |
 | 2 | Also the move probabilities, visit counts, expected line of play, simulations run and time used. |
 
-The evaluation is a number in `−1 … +1` from the perspective of the player to move, matching the [scoring](../game-model.md#scoring) table.
+The evaluation is the expected score in `−1 … +1` for the player to move: the [scoring](../game-model.md#scoring) table's value for that player's column.
 
-For a finished game, `analyse` reports the result and no move.
+A finished game has nobody to move, so at every verbosity level `analyse` reports only the result (X wins, O wins or draw), with no move and no evaluation.
 
-**Streaming.** With `--stream`, the engine prints a progress report every `--stream-interval` and a final answer at the end. In JSON, every report is one JSON object on its own line (JSON Lines), and the final one is marked as final.
+**Streaming.** With `--stream`, the engine prints a progress report every `--stream-interval` and a final answer at the end. In JSON, every report is one JSON object on its own line (JSON Lines), and the final one is marked as final. Progress reports depend on timing, so only the final answer falls under the [reproducibility](architecture.md#statelessness) guarantee.
 
 ## Errors
 
-On failure, the engine exits with a non-zero code and describes the error in the chosen format: in JSON, `{"error": {"code": "...", "message": "..."}}` on stdout; in text, a message on stderr. The `code` string is stable, so frontends can react to it.
+On failure, the engine exits with a non-zero code and describes the error in the chosen format: in JSON, `{"error": {"code": "...", "message": "..."}}` on stdout; in text, a message on stderr. The `code` string is stable, so frontends can react to it. The engine reads `--format` before any other flag, so even usage errors come in the chosen format; if `--format` itself is missing a valid value, the error is text on stderr.
 
 | Exit code | `code` | Meaning |
 |---|---|---|
