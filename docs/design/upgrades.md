@@ -1,0 +1,26 @@
+# Upgrades
+
+Options that are designed but deliberately not built yet. Each one waits for a measured or stated need.
+
+## Search-tree passing
+
+Reusing the search tree from the previous move makes the engine stronger for the same budget, but caching it inside the engine would make answers depend on earlier requests. Instead, the tree becomes part of the input and output:
+
+- `--tree-out PATH` writes the search tree to a file after the search. `--tree-in PATH` reads one before it.
+- The answer stays a pure function of position, moves, tree, budget, seed and model, so reproducibility survives tree reuse.
+- The engine treats an incoming tree as untrusted. It checks that the tree's root matches the position and that the tree is well-formed, and rejects it otherwise. A tampered tree may weaken the answer, never crash the engine.
+- Before writing, the engine prunes the tree to the parts that the next request could reuse. Unpruned trees take roughly 1–2 KB per expanded node.
+
+## Persistent mode
+
+Each single-shot call pays for starting Python, importing PyTorch and loading the model, an estimated 1.5–3 s. Persistent mode removes that cost for frontends that ask many questions:
+
+- Bare `ox-zero` starts it. The process loads once, then reads one request per line from stdin, in the same syntax as a single-shot call without the program name (`analyse --position … --sims 800`), and writes each answer to stdout.
+- Errors are reported per request and don't end the process. End of input ends it.
+- When stdin is an interactive terminal, the engine prints a one-line greeting to stderr, so a bare `ox-zero` typed by accident doesn't look frozen.
+
+A background daemon that ordinary single-shot commands connect to was considered and rejected. It needs sockets, stale-state recovery and version checks, and it would only help people typing commands by hand, who barely notice the startup cost.
+
+## Faster inference runtime
+
+Importing PyTorch is the largest part of the startup cost. The deployed engine could run exported models on a lighter runtime such as ONNX Runtime, while training stays in PyTorch.
