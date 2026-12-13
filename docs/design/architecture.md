@@ -10,9 +10,9 @@ Training is not part of the engine. Training and evaluation code imports the sam
 
 ## Statelessness
 
-Every request carries everything the answer depends on: the position, the search budget, the seed and the model. The answer is a function of that input alone.
+Every request carries everything the answer depends on: the position, the search budget, the seed and the model. The answer is a function of that input alone. Defaults count as input: without `--seed`, the seed is random, so the answer is one valid sample; without `--model`, the answer depends on whatever weights sit at the default location.
 
-- **Reproducibility.** With `--seed` and a simulation budget (`--sims`) and no time limit, the same input gives the same output on the same device and software versions. To make this hold on GPUs, a seeded search switches PyTorch to deterministic algorithms; on a device where PyTorch can't guarantee determinism, the guarantee doesn't hold there. A time limit makes the result depend on hardware speed, so time-limited searches are excluded.
+- **Reproducibility.** With `--seed` and a simulation budget (`--sims`) and no time limit, the same input gives the same output on the same device and software versions. To make this hold on GPUs, a seeded search switches PyTorch to deterministic algorithms in warn-only mode (and sets up cuBLAS for it on CUDA), so an operation without a deterministic version runs anyway instead of crashing; where that happens, the guarantee doesn't hold. A time limit makes the result depend on hardware speed, so time-limited searches are excluded.
 - **No hidden caches that change answers.** The engine may hold things in memory that don't change what an answer is, such as loaded model weights. Anything that would change the answer, such as a search tree from an earlier request, is passed in explicitly (see [search-tree passing](upgrades.md#search-tree-passing)).
 
 ## Language and libraries

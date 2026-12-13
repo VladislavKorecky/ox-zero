@@ -17,6 +17,7 @@ Each single-shot call pays for starting Python, importing PyTorch and loading th
 
 - Bare `ox-zero` starts it. The process loads once, then reads one request per line from stdin, in the same syntax as a single-shot call without the program name (`analyse --position … --sims 800`), and writes each answer to stdout. Lines are split into arguments with shell quoting rules, so a position containing spaces must be quoted, and a request must fit on one line.
 - Errors are reported per request and don't end the process. End of input ends it.
+- Exit codes and stderr can't tell requests apart, so in persistent mode every response, errors included, goes to stdout, and an error carries its `code` string in place of the exit code. Every response ends with a final marker (the final-marked object in JSON, a terminator line in text), so the frontend knows when to send the next request.
 - When stdin is an interactive terminal, the engine prints a one-line greeting to stderr, so a bare `ox-zero` typed by accident doesn't look frozen.
 
 There is no background daemon that single-shot commands connect to. It would need sockets, stale-state recovery and version checks, and it would only help people typing commands by hand, who barely notice the startup cost.
