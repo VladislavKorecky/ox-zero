@@ -8,8 +8,9 @@ Reusing the search tree from the previous move makes the engine stronger for the
 
 - `--tree-out PATH` writes the search tree to a file after the search. `--tree-in PATH` reads one before it.
 - The answer stays a pure function of position, moves, tree, budget, seed and model, so reproducibility survives tree reuse.
-- The engine treats an incoming tree as untrusted. It checks that the tree's root matches the position and that the tree is well-formed, and rejects it otherwise. A tampered tree may weaken the answer, never crash the engine.
-- Before writing, the engine prunes the tree to the parts that the next request could reuse. Unpruned trees take roughly 1–2 KB per expanded node.
+- A tree is usually written for an earlier position than the one asked about next (before the engine's move and the opponent's reply). The engine finds the requested position among the tree's descendants and continues from that subtree. If the position isn't in the tree, the tree is ignored and the search starts fresh.
+- The engine treats an incoming tree as untrusted. It checks that the tree is well-formed and rejects it otherwise. A tampered tree may weaken the answer, never crash the engine.
+- Before writing, the engine prunes the tree to the subtree under the move it reports, since that's the only part a game that follows its advice can reuse. Unpruned trees take roughly 1–2 KB per expanded node.
 
 ## Persistent mode
 

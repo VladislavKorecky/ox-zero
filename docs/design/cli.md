@@ -38,7 +38,7 @@ A move is written `row,col`, zero-indexed from the top left, e.g. `5,7`. `--move
 ox-zero analyse --position <start> --moves 5,5 5,6 6,6
 ```
 
-The moves are played in order on top of `--position` (or the empty board), starting with whoever is to move there. The parser accepts move tokens that start with `-`, so they reach move validation instead of being mistaken for flags. Every move is checked: an occupied or off-board cell (including negative coordinates such as `-1,3`), or a move after the game has ended, is an `illegal_move` error that names the move. Unlike position strings, moves are parsed strictly. A malformed move is an error, not skipped, because a dropped move would change whose turn it is for every move after it.
+The moves are played in order on top of `--position` (or the empty board), starting with whoever is to move there. The move list ends at the first token starting with `--`. Every token before it, including ones starting with a single `-`, is a move, so `-1,3` reaches move validation instead of being mistaken for a flag. Every move is checked: an occupied or off-board cell (including negative coordinates such as `-1,3`), or a move after the game has ended, is an `illegal_move` error that names the move. Unlike position strings, moves are parsed strictly. A malformed move is an error, not skipped, because a dropped move would change whose turn it is for every move after it.
 
 ## Search limits
 
@@ -59,7 +59,7 @@ The moves are played in order on top of `--position` (or the empty board), start
 | `--device auto\|cpu\|mps\|cuda` | Where the network runs. | `auto` | `analyse` |
 | `--verbosity 0\|1\|2` | How much to report (see below). | `1` | `analyse` |
 | `--stream` | Report progress during the search, not only at the end. | off | `analyse` |
-| `--stream-interval S` | Seconds between progress reports, `S > 0`. | sensible default | `analyse` |
+| `--stream-interval S` | Seconds between progress reports, `S > 0`. Only with `--stream`. | sensible default | `analyse` |
 
 A flag given to a command it doesn't apply to is a `usage_error`.
 
@@ -79,13 +79,13 @@ The evaluation is the expected score in `−1 … +1` for the player to move: th
 
 A finished game has nobody to move, so at every verbosity level `analyse` reports only the result (X wins, O wins or draw), with no move and no evaluation.
 
-**Streaming.** With `--stream`, the engine prints a progress report every `--stream-interval` and a final answer at the end. In JSON, every report is one JSON object on its own line (JSON Lines), and the final one is marked as final. An error during the search ends the stream: the error object is the final line. Progress reports depend on timing, so only the final answer falls under the [reproducibility](architecture.md#statelessness) guarantee.
+**Streaming.** With `--stream`, the engine prints a progress report every `--stream-interval` and a final answer at the end. In JSON, every report is one JSON object on its own line (JSON Lines), and the final one is marked as final. In text, every report is one line. An error during the search ends the stream: the error is the final report. Progress reports depend on timing, so only the final answer falls under the [reproducibility](architecture.md#statelessness) guarantee.
 
 ## Errors
 
-On failure, the engine exits with a non-zero code and describes the error in the chosen format: in JSON, `{"error": {"code": "...", "message": "..."}}` on stdout; in text, a message on stderr. The `code` string is stable, so frontends can react to it. The engine reads `--format` before any other flag, so even usage errors come in the chosen format; if `--format` itself is missing a valid value, the error is text on stderr.
+On failure, the engine exits with a non-zero code and describes the error in the chosen format: in JSON, `{"error": {"code": "...", "message": "..."}, "final": true}` on stdout; in text, a message on stderr. The `code` string is stable, so frontends can react to it. The engine reads `--format` before any other flag, so even usage errors come in the chosen format; if `--format` itself is missing a valid value, the error is text on stderr.
 
-When a request has several problems, the first check to fail decides the error. Checks run in this order: usage, position, moves, model, device.
+When a request has several problems, the first check to fail decides the error. Checks run in this order: usage, model, device, position, moves (`status` skips model and device). The model comes first because `analyse` takes the board size from it, so even a finished game needs a loadable model.
 
 | Exit code | `code` | Meaning |
 |---|---|---|
