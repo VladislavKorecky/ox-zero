@@ -2,131 +2,168 @@
 
 How to talk to the engine. What it is on the inside is in [architecture](architecture.md).
 
+## Overview
+
+`ox-zero` answers questions about OXOX positions. Every call is one request and one answer: the engine reads its flags, prints the answer to stdout and exits, remembering nothing between calls.
+
+```
+$ ox-zero move --model m.pt --moves 5,5 5,6
+= 6,6
+  eval +0.18
+  status ongoing
+
+```
+
+Example layouts in this document are illustrative. The exact fields are settled when the output is implemented.
+
 ## Commands
 
-| Command | Does | Needs a model |
+| Command | Purpose | Needs a model |
 |---|---|---|
-| `ox-zero move` | Searches a position within a limit and reports the best move. For playing. | Yes |
-| `ox-zero analyse` | Searches a position until stopped, streaming progress. For analysis. | Yes |
-| `ox-zero status` | Reports whose turn it is, the result and the legal moves. Pure rules, no search. | No |
-| `ox-zero` (bare) | Prints help to stderr and exits with code 2. | — |
+| `move` | Find a move to play: search within a limit, then answer. | Yes |
+| `analyse` | Analyse a position: search until stopped, reporting progress. | Yes |
+| `status` | Whose turn it is, the result and the legal moves. Pure rules, no search. | No |
 
-Every invocation is single-shot: it reads its flags, answers, and exits. Inputs are set with flags only.
+Bare `ox-zero` prints help to stderr and exits with code 2.
 
-**Every combination of a command's flags is valid.** Flags may be required or limited to a range of values, but no flag forbids or depends on another one of the same command. Values can still contradict each other, such as a position whose board size doesn't match the model; that is an error about the values, not about which flags were combined. Behaviour that would need such a combination gets its own command instead.
+### `move`
 
-## Positions
+Searches the position and answers with the best move, plus more at higher [verbosity](#content). The search stops at a limit:
 
-`--position` takes a string of the board's cells in flat-index order (row 0 left to right, then row 1, and so on; see [game model](../game-model.md#coordinates)):
+- `--sims K` stops after `K` simulations, `K ≥ 1`.
+- `--time MS` stops after `MS` milliseconds of searching, `MS ≥ 1`. The limit covers this one call only. The engine knows nothing about a game clock, so a frontend playing timed games decides how much time each move gets.
+- With both, the search stops at whichever comes first. With no limit given, it runs 800 simulations, AlphaZero's per-move budget.
 
-- `X` or `x` is an X mark, `O` or `o` is an O mark, `_` is an empty cell.
-- Every other character is ignored, so people can write `/`, spaces or newlines for readability: `X_O_…/____…`.
-- The number of cells must be a perfect square `N² ≥ 9`. `N` is read from the string. `move` and `analyse` also require `N` to match the model's board size; a mismatch is a `model_error`.
+### `analyse`
+
+Searches the position until it is stopped, printing a [progress report](#progress-reports) every `--interval` milliseconds (default 100). Stopping it with Ctrl-C or SIGTERM is the normal way to end it: the engine prints the final answer and exits with code 0 (see [stopping](#stopping)).
+
+### `status`
+
+Reports the side to move, the result (ongoing, X wins, O wins or draw) and the legal moves. It needs no model and answers in milliseconds.
+
+## Inputs
+
+### Positions
+
+`--position` takes the board's cells in flat-index order: row 0 from left to right, then row 1, and so on (see [game model](../game-model.md#coordinates)).
+
+- `X` or `x` is an X mark, `O` or `o` an O mark, `_` an empty cell. Every other character is ignored, so `/`, spaces or newlines can make the string readable: `X_O_…/____…`.
+- The board size `N` is read from the cell count, which must be a perfect square `N² ≥ 9`. For `move` and `analyse` it must also match the model's board size.
 - Side to move, ply and result all follow from the board, so the string carries nothing else.
+- Without `--position`, the start is the empty board: the model's size for `move` and `analyse`, 12×12 for `status`.
 
-Without `--position`, the start is the empty board: of the model's board size for `move` and `analyse`, 12×12 for `status`.
+The engine checks only what it needs to work: the cell count, and that X has as many marks as O or exactly one more (otherwise nobody is to move). Positions that legal play can't produce but that do no harm, such as a board with several patterns, are accepted. A board with any pattern is won by the player who moved last (X if X has more marks, otherwise O). A full board without a pattern is a draw.
 
-**Validity.** The engine checks only what it needs to work correctly:
+### Moves
 
-- The cell count, as above.
-- X has as many marks as O, or exactly one more. Otherwise there is no side to move.
-
-Positions that legal play can't produce but that are harmless, such as a board with several patterns, are accepted without further checks. A board with any pattern is a finished game, won by the player who moved last (X if X has more marks, otherwise O). A full board without a pattern is a draw. Commands report a finished game's result instead of an error.
-
-## Moves
-
-A move is written `row,col`, zero-indexed from the top left, e.g. `5,7`. `--moves` takes any number of moves as separate arguments:
+A move is written `row,col`, zero-indexed from the top left. `--moves` takes any number of moves as separate arguments and plays them in order on top of the starting position:
 
 ```
-ox-zero move --position <start> --moves 5,5 5,6 6,6
+ox-zero move --model m.pt --position <start> --moves 5,5 5,6 6,6
 ```
 
-The moves are played in order on top of `--position` (or the empty board), starting with whoever is to move there. The move list ends at the first token starting with `--`. Every token before it, including ones starting with a single `-`, is a move, so `-1,3` reaches move validation instead of being mistaken for a flag. Every move is checked: an occupied or off-board cell (including negative coordinates such as `-1,3`), or a move after the game has ended, is an `illegal_move` error that names the move. Unlike position strings, moves are parsed strictly. A malformed move is an error, not skipped, because a dropped move would change whose turn it is for every move after it.
+Moves are parsed strictly: a malformed move, an occupied or off-board cell, or a move after the game has ended is an `illegal_move` error naming the move. Skipping a bad move instead would shift whose turn it is for every later move. The list ends at the first token starting with `--`, so a token like `-1,3` counts as an (off-board) move, not a flag.
 
-## Searching
-
-A search runs simulations one after another: each walks down the search tree, evaluates one new position with the network, and updates the tree. The two searching commands differ in when they stop.
-
-### `move`: limited search
-
-`move` stops at a limit and answers with the best move found:
-
-- `--sims K`: stop after `K` simulations, `K ≥ 1`.
-- `--time MS`: stop once `MS` milliseconds of searching have passed, `MS ≥ 1`. The clock starts when the search starts, after startup and model loading. The limit applies to this one call. The engine knows nothing about a game clock, so a frontend playing timed games decides how much time to give each move.
-- Both given: stop at whichever comes first.
-- Neither given: 800 simulations, AlphaZero's per-move budget.
-
-`move` prints a single answer, with no progress reports. In a game still in progress, it completes at least one simulation whatever the limits, so it always has a move to report.
-
-### `analyse`: endless search
-
-`analyse` searches until it is stopped, printing a progress report every `--interval` milliseconds. The interval clock starts when the search starts, and the first report comes after the first simulation at the earliest, so every report has a move. A stop signal ends it, as described below; that is the normal way to end `analyse`, not an error. In a game still in progress, it completes at least one simulation before answering, so even an immediate stop gets a move.
-
-The seed fixes the sequence of simulations, so two runs with the same seed give the same final answer whenever they are stopped after the same number of simulations (see [reproducibility](architecture.md#statelessness)).
-
-The search tree grows with every simulation and has no size limit, so an analysis left running long enough eventually runs out of memory.
-
-In text, a progress report is a block that starts with `~` and ends with a blank line; the final answer is the usual `=` or `?` block. In JSON, progress objects carry `"final": false`. Every report carries the full information for the chosen verbosity, not only what changed. An error during the search ends it: the error is the final answer.
-
-### Stopping
-
-Both searching commands handle stop signals the same way, from the moment they start:
-
-- The first SIGINT (as with Ctrl-C) or SIGTERM stops the search early: the engine finishes the current simulation (completing the guaranteed first one if needed), prints the final answer with the best move so far and exits with code 0.
-- A second signal ends the process at once, without an answer: the engine restores the default handler and re-raises the signal, so the parent sees it killed by that signal (shells report 130 for SIGINT, 143 for SIGTERM). It is the way out of a slow startup or a stuck search.
-
-`status` answers in milliseconds and keeps the default signal behaviour.
-
-## Other flags
+### Flags
 
 | Flag | Meaning | Default | Commands |
 |---|---|---|---|
-| `--position STR` | Starting position (see above). | empty board | all |
-| `--moves M…` | Moves played on top of it (see above). | none | all |
+| `--position STR` | Starting position. | empty board | all |
+| `--moves M…` | Moves played on top of it. | none | all |
 | `--format text\|json` | Output format. | `text` | all |
 | `--model PATH` | Weights file. Required. | — | `move`, `analyse` |
 | `--device auto\|cpu\|mps\|cuda` | Where the network runs. | `auto` | `move`, `analyse` |
 | `--seed INT` | Seed for every random choice in the search. | random | `move`, `analyse` |
-| `--verbosity 0\|1\|2` | How much to report (see below). | `1` | `move`, `analyse` |
-| `--sims K`, `--time MS` | Search limits (see above). | 800 simulations, no time limit | `move` |
+| `--verbosity 0\|1\|2` | How much to report. | `1` | `move`, `analyse` |
+| `--sims K` | Simulation limit. | 800 simulations when no limit is given | `move` |
+| `--time MS` | Time limit in milliseconds. | none | `move` |
 | `--interval MS` | Milliseconds between progress reports, `MS ≥ 1`. | 100 | `analyse` |
 
-A flag given to a command it doesn't apply to is a `usage_error`.
+**Every combination of a command's flags is valid.** Flags can be required or limited to a range, but no flag forbids or depends on another. Behaviour that would need that gets its own command instead. Values can still contradict each other, such as a position that doesn't match the model's board size, which is an error about the values. A flag given to a command that doesn't take it is a `usage_error`.
 
 ## Output
 
-Answers go to stdout, in the format chosen with `--format`. If stdout has been closed when the engine writes, for example because Ctrl-C also ended the program reading a pipe, the engine exits quietly with the exit code the answer would have had.
+### Formats
 
-The two formats:
+**Text** is for people. An answer is a block that starts with `=` (success) or `?` (error) and ends with a blank line; `analyse` also prints [progress reports](#progress-reports) as blocks starting with `~`, and `move` prints none. Blocks never contain blank lines, so the blank line always marks the end.
 
-- **Text** is for people. An answer is a block that starts with `=` (success) or `?` (error), may span several lines, and ends with a blank line. Blank lines never appear inside a block, so the blank line always marks the end.
-- **JSON** is for programs. Every report is one JSON object on its own line (JSON Lines), and the answer carries `"final": true`.
+```
+= 6,6
+  eval +0.18
+  status ongoing
 
-**Verbosity levels** for `move` and `analyse` (`analyse` applies them to every report):
+```
 
-| Level | Reports |
+**JSON** is for programs: one JSON object per line (JSON Lines), with `"final": true` on the answer.
+
+```
+{"final": true, "best": [6,6], "eval": 0.18, "status": "ongoing"}
+```
+
+### Content
+
+| Verbosity | Reports |
 |---|---|
-| 0 | The best move only. |
+| 0 | The best move. |
 | 1 | Also the evaluation and the game status. |
-| 2 | Also the move probabilities, visit counts, expected line of play, simulations run and time used. |
+| 2 | Also move probabilities, visit counts, the expected line of play, simulations run and time used. |
 
-The evaluation is the expected score in `−1 … +1` from X's perspective, whoever is to move: the [scoring](../game-model.md#scoring) table's value for X. Positive is good for X, negative good for O. Inside, the engine evaluates from the mover's perspective; the CLI converts once, so frontends never flip signs.
+The **evaluation** is the expected score in `−1 … +1` from X's perspective, whoever is to move: positive is good for X, negative for O (see [scoring](../game-model.md#scoring)). The engine evaluates from the mover's perspective internally and converts once, so frontends never flip signs.
 
-For a finished game, both commands answer immediately, with no move, no search and no progress reports. The answer holds the result (X wins, O wins or draw) and, from verbosity 1, its exact evaluation (`+1`, `−1` or `0`).
+For a **finished game**, `move` and `analyse` answer at once, without searching or progress reports: the result and, from verbosity 1, its exact evaluation (`+1`, `−1` or `0`). There is no move.
+
+### Progress reports
+
+`analyse` prints a progress report every `--interval` milliseconds before its final answer. Each report carries the full information for the chosen verbosity, not just what changed, so a frontend can redraw from any single report. In text, a report is a block starting with `~`:
+
+```
+~ 6,6
+  eval +0.12
+
+~ 5,7
+  eval +0.15
+
+= 5,7
+  eval +0.18
+
+```
+
+In JSON, progress reports are objects with `"final": false`. An error during the search ends it, and the error is the final answer.
 
 ## Errors
 
-On failure, the engine exits with a non-zero code and describes the error in the chosen format: in JSON, `{"error": {"code": "...", "message": "..."}, "final": true}` on stdout; in text, a `?` block, also on stdout, like every answer, so a reader following the output always sees the final block. The `code` string is stable, so frontends can react to it. The engine reads `--format` before any other flag, so even usage errors come in the chosen format; if `--format` itself is missing a valid value, the error is a text `?` block, still on stdout.
-
-When a request has several problems, the first check to fail decides the error. Checks run in this order: usage, model, device, position, moves (`status` skips model and device). The model comes first because `move` and `analyse` take the board size from it, so even a finished game needs a loadable model.
+On failure, the engine prints the error as its answer, on stdout like every answer, and exits with a non-zero code. In text it is a `?` block; in JSON, `{"error": {"code": "...", "message": "..."}, "final": true}`. The `code` string is stable, so frontends can react to it. The engine reads `--format` first, so even usage errors come in the chosen format; an invalid `--format` gets a text error.
 
 | Exit code | `code` | Meaning |
 |---|---|---|
-| 0 | — | Success, including reporting a finished game and a search ending after a stop signal. |
-| 130, 143 | — | As reported by shells: killed by a second stop signal, without an answer (see [stopping](#stopping)). |
+| 0 | — | Success, including a finished game and a search stopped by a signal. |
 | 1 | `internal_error` | A bug in the engine. |
 | 2 | `usage_error` | Unknown command or bad flags. |
-| 3 | `invalid_position` | The cell count isn't a valid board, or the mark counts leave no side to move. |
+| 3 | `invalid_position` | The cell count isn't a valid board, or the mark counts leave nobody to move. |
 | 4 | `illegal_move` | A move in `--moves` is malformed or illegal. |
 | 5 | `model_error` | The weights can't be loaded or don't match the board size. |
 | 6 | `device_unavailable` | The requested device isn't available. |
+
+A process killed by a second stop signal has no answer; shells report 130 or 143 (see [stopping](#stopping)).
+
+When a request has several problems, the first failing check decides the error. Checks run in the order usage, model, device, position, moves (`status` skips model and device). The model comes first because it sets the board size, so even a finished game needs a loadable model.
+
+## Process behaviour
+
+The details below matter mainly for implementing the engine or writing a frontend.
+
+- **Always a move.** In a game still in progress, `move` and `analyse` complete at least one simulation before answering, whatever the limits or however early they are stopped, and the first progress report of `analyse` waits for it.
+- **Clocks.** `--time` and `--interval` count from the start of the search, after startup and model loading.
+- **Memory.** The search tree of `analyse` has no size limit, so an analysis left running long enough runs out of memory.
+- **Closed stdout.** If the reader has gone when the engine writes, for example because Ctrl-C also ended the program at the other end of a pipe, the engine exits quietly with the exit code the answer would have had.
+- **Reproducibility** is described in [architecture](architecture.md#reproducibility).
+
+### Stopping
+
+`move` and `analyse` handle stop signals from the moment they start:
+
+- The first SIGINT (Ctrl-C) or SIGTERM ends the search early. The engine finishes the current simulation, prints the final answer with the best move so far and exits with code 0.
+- A second signal kills the process without an answer: the engine re-raises the signal with its default handler, so shells report exit code 130 (SIGINT) or 143 (SIGTERM). It is the way out of a slow startup or a stuck search.
+
+`status` answers in milliseconds and keeps the default signal behaviour.
