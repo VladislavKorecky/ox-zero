@@ -157,7 +157,7 @@ The details below matter mainly for implementing the engine or writing a fronten
 - **Clocks.** `--time` and `--interval` count from the start of the search, after startup and model loading.
 - **Memory.** The search tree of `analyse` has no size limit, so an analysis left running long enough runs out of memory.
 - **Closed stdout.** If the reader has gone when the engine writes, for example because Ctrl-C also ended the program at the other end of a pipe, the engine exits quietly with the exit code the answer would have had.
-- **Reproducibility** is described in [architecture](architecture.md#statelessness).
+- **Reproducibility** is described in [architecture](architecture.md#reproducibility).
 
 ### Stopping
 

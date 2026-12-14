@@ -4,15 +4,7 @@ What the engine is on the inside and how it is distributed. How to talk to it is
 
 ## Role
 
-The engine is a backend. It answers questions about OXOX positions and keeps no memory of earlier questions. Anything that needs memory, such as a game in progress, a clock or a move history, belongs to the frontend on top (a GUI, a script, a match runner).
-
-## Statelessness
-
-Every request carries everything the answer depends on: the position and moves, the search limits, the seed, the model and the device. Beyond the request, only the software versions matter. Nothing carries over between requests, because every call is a fresh process.
-
-**Reproducibility.** With `--seed`, the same request gives the same output on the same device and software versions, as long as nothing time-based is involved: a `--time` limit, the progress reports of `analyse` (each shows wherever the search happens to be at that moment), and fields such as time used. Stopping a search early doesn't break this. The search runs the same sequence of simulations either way, and stopping only picks the point at which to answer, so two runs stopped after the same number of simulations give the same answer. To hold on GPUs, a seeded search switches PyTorch to deterministic algorithms in warn-only mode (and configures cuBLAS for it on CUDA); where an operation has no deterministic version, the guarantee doesn't hold.
-
-Without `--seed`, the seed is random, and the answer is one valid sample.
+The engine is a stateless backend. It answers questions about OXOX positions, and every call is a fresh process whose answer depends only on the request. Anything that needs memory, such as a game in progress, a clock or a move history, belongs to the frontend on top (a GUI, a script, a match runner). With `--seed`, answers are [reproducible](#reproducibility).
 
 ## Language and libraries
 
@@ -45,3 +37,12 @@ Tools around the engine are sibling modules in the same repository:
 - **Non-code content:** model weights and other data ship separately from the package, for example as release files, because they are large and change more often than the code. The engine reads weights only from `--model PATH`, so the model is always visible in the request.
 - **Platforms:** macOS and Linux. On Windows, the engine runs under WSL, because stopping a search relies on POSIX signals.
 - **Devices:** CPU, Apple GPU (MPS) and CUDA, chosen with `--device`, which auto-detects by default.
+
+## Reproducibility
+
+Every request carries everything the answer depends on: the position and moves, the search limits, the seed, the model and the device. Beyond the request, only the software versions matter.
+
+- **With `--seed`**, the same request gives the same output on the same device and software versions. Without it, the seed is random, and the answer is one valid sample.
+- **Time-based output is excluded:** a `--time` limit, the progress reports of `analyse` (each shows wherever the search happens to be at that moment), and fields such as time used.
+- **Stopping early keeps it.** The search runs the same sequence of simulations either way, and stopping only picks the point at which to answer, so two runs stopped after the same number of simulations give the same answer.
+- **GPUs:** a seeded search switches PyTorch to deterministic algorithms in warn-only mode (and configures cuBLAS for it on CUDA). Where an operation has no deterministic version, the guarantee doesn't hold.
