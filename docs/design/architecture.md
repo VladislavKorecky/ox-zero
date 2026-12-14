@@ -12,7 +12,7 @@ Training is not part of the engine. Training and evaluation code imports the sam
 
 Every request carries everything the answer depends on: the position and moves, the search budget, the seed, the model and the device. Beyond the request, the answer depends only on the software versions. The answer is a function of that input alone. The one exception is `analyse`, which searches until it is stopped, so its answer also depends on when the stop comes. Without `--seed`, the seed is random, so the answer is one valid sample.
 
-- **Reproducibility.** A `move` with `--seed` and no time limit (`--time`) gives the same output for the same input on the same device and software versions. To make this hold on GPUs, a seeded search switches PyTorch to deterministic algorithms in warn-only mode (and sets up cuBLAS for it on CUDA), so an operation without a deterministic version runs anyway instead of crashing; where that happens, the guarantee doesn't hold. A time limit makes the result depend on hardware speed, and `analyse` depends on when it is stopped, so both are excluded.
+- **Reproducibility.** A `move` with `--seed` and no time limit (`--time`) gives the same output for the same input, apart from timing fields such as time used, on the same device and software versions. To make this hold on GPUs, a seeded search switches PyTorch to deterministic algorithms in warn-only mode (and sets up cuBLAS for it on CUDA), so an operation without a deterministic version runs anyway instead of crashing; where that happens, the guarantee doesn't hold. A time limit makes the result depend on hardware speed, and `analyse` depends on when it is stopped, so both are excluded.
 - **Nothing carries over between requests.** Every call is a fresh process, so no earlier request can influence an answer.
 
 ## Language and libraries
@@ -41,5 +41,5 @@ Commands that need only the rules (such as `status`) must not import PyTorch, so
 
 - **Package:** a Python package defined in `pyproject.toml` that exposes the `ox-zero` command. Development uses [uv](https://docs.astral.sh/uv/), whose lockfile (`uv.lock`) pins every dependency. Users install it with `uv tool install`.
 - **Non-code content:** model weights and other data ship separately from the package, for example as release files, because they are large and change more often than the code. The engine reads weights only from `--model PATH`, which the searching commands require, so the model is always visible in the request.
-- **Platforms:** macOS and Linux. On Windows, the engine runs under WSL, because `analyse` is stopped with POSIX signals, which a Windows process can't receive from another one.
+- **Platforms:** macOS and Linux. On Windows, the engine runs under WSL, because the searching commands are stopped with POSIX signals. Windows has no SIGTERM to send to another process, and its console control events only reach processes sharing a console or process group.
 - **Devices:** CPU, Apple GPU (MPS) and CUDA, chosen with `--device`, which auto-detects by default.

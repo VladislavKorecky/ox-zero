@@ -13,7 +13,7 @@ How to talk to the engine. What it is on the inside is in [architecture](archite
 
 Every invocation is single-shot: it reads its flags, answers, and exits. Inputs are set with flags only.
 
-**Every combination of a command's flags is valid.** Flags may be required or limited to a range of values, but no flag forbids or depends on another one of the same command. Behaviour that would need such a combination gets its own command instead.
+**Every combination of a command's flags is valid.** Flags may be required or limited to a range of values, but no flag forbids or depends on another one of the same command. Values can still contradict each other, such as a position whose board size doesn't match the model; that is an error about the values, not about which flags were combined. Behaviour that would need such a combination gets its own command instead.
 
 ## Positions
 
@@ -52,19 +52,29 @@ A search runs simulations one after another: each walks down the search tree, ev
 `move` stops at a limit and answers with the best move found:
 
 - `--sims K`: stop after `K` simulations, `K ≥ 1`.
-- `--time MS`: stop once `MS` milliseconds have passed, `MS ≥ 1`. The limit applies to this one call. The engine knows nothing about a game clock, so a frontend playing timed games decides how much time to give each move.
+- `--time MS`: stop once `MS` milliseconds of searching have passed, `MS ≥ 1`. The clock starts when the search starts, after startup and model loading. The limit applies to this one call. The engine knows nothing about a game clock, so a frontend playing timed games decides how much time to give each move.
 - Both given: stop at whichever comes first.
 - Neither given: 800 simulations, AlphaZero's per-move budget.
 
-`move` prints a single answer, with no progress reports.
+`move` prints a single answer, with no progress reports. In a game still in progress, it completes at least one simulation whatever the limits, so it always has a move to report.
 
 ### `analyse`: endless search
 
-`analyse` searches until it is stopped, printing a progress report every `--interval` milliseconds. Interrupting the process (SIGINT, as with Ctrl-C, or SIGTERM) stops it: the engine finishes the current simulation, prints the final answer and exits with code 0. Stopping is the normal way to end it, not an error. The engine handles these signals from the moment it starts, so a stop during startup isn't a crash either. In a game still in progress, the engine completes at least one simulation before answering, so even an immediate stop gets a move.
+`analyse` searches until it is stopped, printing a progress report every `--interval` milliseconds. A stop signal ends it, as described below; that is the normal way to end `analyse`, not an error. In a game still in progress, it completes at least one simulation before answering, so even an immediate stop gets a move.
 
-The seed fixes the sequence of simulations, so two runs with the same seed agree whenever they are stopped after the same number of simulations.
+The seed fixes the sequence of simulations, so two runs with the same seed agree whenever they are stopped after the same number of simulations, within the limits of the [reproducibility](architecture.md#statelessness) guarantee.
+
+The search tree grows with every simulation and has no size limit, so an analysis left running long enough eventually runs out of memory.
 
 In text, a progress report is a block that starts with `~` and ends with a blank line; the final answer is the usual `=` or `?` block. In JSON, progress objects carry `"final": false`. Every report carries the full information for the chosen verbosity, not only what changed. An error during the search ends it: the error is the final answer.
+
+### Stopping
+
+Both searching commands handle stop signals the same way, from the moment they start:
+
+- The first SIGINT (as with Ctrl-C) or SIGTERM stops the search early: the engine finishes the current simulation (completing the guaranteed first one if needed), prints the final answer with the best move so far and exits with code 0.
+- A second signal ends the process at once, without an answer, with the conventional exit code 128 + the signal number (130 for SIGINT, 143 for SIGTERM). It is the way out of a slow startup or a stuck search.
+- If stdout has been closed when the engine writes, for example because Ctrl-C also ended the program reading a pipe, the engine exits quietly with code 0.
 
 ## Other flags
 
@@ -103,13 +113,14 @@ For a finished game, both commands answer immediately, with no move, no search a
 
 ## Errors
 
-On failure, the engine exits with a non-zero code and describes the error in the chosen format: in JSON, `{"error": {"code": "...", "message": "..."}, "final": true}` on stdout; in text, a `?` block, also on stdout, like every answer, so a reader following the output always sees the final block. The `code` string is stable, so frontends can react to it. The engine reads `--format` before any other flag, so even usage errors come in the chosen format; if `--format` itself is missing a valid value, the error is text on stderr.
+On failure, the engine exits with a non-zero code and describes the error in the chosen format: in JSON, `{"error": {"code": "...", "message": "..."}, "final": true}` on stdout; in text, a `?` block, also on stdout, like every answer, so a reader following the output always sees the final block. The `code` string is stable, so frontends can react to it. The engine reads `--format` before any other flag, so even usage errors come in the chosen format; if `--format` itself is missing a valid value, the error is a text `?` block, still on stdout.
 
 When a request has several problems, the first check to fail decides the error. Checks run in this order: usage, model, device, position, moves (`status` skips model and device). The model comes first because `move` and `analyse` take the board size from it, so even a finished game needs a loadable model.
 
 | Exit code | `code` | Meaning |
 |---|---|---|
-| 0 | — | Success, including reporting a finished game and `analyse` ending after a stop signal. |
+| 0 | — | Success, including reporting a finished game and a search ending after a stop signal. |
+| 130, 143 | — | Ended at once by a second stop signal, without an answer (see [stopping](#stopping)). |
 | 1 | `internal_error` | A bug in the engine. |
 | 2 | `usage_error` | Unknown command or bad flags. |
 | 3 | `invalid_position` | The cell count isn't a valid board, or the mark counts leave no side to move. |
