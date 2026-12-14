@@ -70,7 +70,7 @@ A flag given to a command it doesn't apply to is a `usage_error`.
 
 Answers go to stdout, in the format chosen with `--format`:
 
-- **Text** is for people. An answer is a block that starts with `=` (success) or `?` (error), may span several lines, and ends with a blank line. Blank lines never appear inside a block, so the blank line always marks the end. This follows GTP, the Go engine protocol.
+- **Text** is for people. An answer is a block that starts with `=` (success) or `?` (error), may span several lines, and ends with a blank line. Blank lines never appear inside a block, so the blank line always marks the end.
 - **JSON** is for programs. Every report is one JSON object on its own line (JSON Lines), and the answer carries `"final": true`.
 
 **Verbosity levels** for `analyse`:
