@@ -63,6 +63,8 @@ A move is written `row,col`, zero-indexed from the top left. `--moves` takes any
 ox-zero move --model m.pt --position <start> --moves 5,5 5,6 6,6
 ```
 
+`row` and `col` are canonical decimal integers: ASCII digits with no leading zeros (`0`, `5`, `11`), optionally preceded by `-`. Anything else is malformed, including `05`, `+1`, `-0`, spaces and non-ASCII digits. A negative coordinate is well-formed but off the board.
+
 Moves are parsed strictly: a malformed move, an occupied or off-board cell, or a move after the game has ended is an `illegal_move` error naming the move. Skipping a bad move instead would shift whose turn it is for every later move. The list ends at the first token starting with `--`, so a token like `-1,3` counts as an (off-board) move, not a flag.
 
 ### Flags
