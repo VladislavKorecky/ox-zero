@@ -10,7 +10,7 @@ The engine is a backend. It answers questions about OXOX positions and keeps no 
 
 Every request carries everything the answer depends on: the position and moves, the search limits, the seed, the model and the device. Nothing carries over between requests, because every call is a fresh process.
 
-**Reproducibility.** With `--seed`, the same request gives the same output on the same device and software versions, as long as nothing time-based is involved: a `--time` limit, the timing of `analyse` reports, and fields such as time used. Stopping a search early doesn't break this. The search runs the same sequence of simulations either way, and stopping only picks the point at which to answer. To hold on GPUs, a seeded search switches PyTorch to deterministic algorithms in warn-only mode; where an operation has no deterministic version, the guarantee doesn't hold.
+**Reproducibility.** With `--seed`, the same request gives the same output on the same device and software versions, as long as nothing time-based is involved: a `--time` limit, the timing of `analyse` reports, and fields such as time used. Stopping a search early doesn't break this. The search runs the same sequence of simulations either way, and stopping only picks the point at which to answer, so two runs stopped after the same number of simulations give the same answer. To hold on GPUs, a seeded search switches PyTorch to deterministic algorithms in warn-only mode (and configures cuBLAS for it on CUDA); where an operation has no deterministic version, the guarantee doesn't hold.
 
 Without `--seed`, the seed is random, and the answer is one valid sample.
 
@@ -26,10 +26,10 @@ The codebase leans functional, but that's a direction, not a dogma. Prefer pure 
 
 ## Layers
 
-The engine has three layers. Each is a separate module and uses only the layers below it:
+The engine has three layers, listed from the bottom up. Each is a separate module and uses only the layers before it in the list:
 
 1. **Game:** positions, moves, pattern detection, results. The rules, with no knowledge of any AI.
-2. **AI:** chooses moves. One interface, interchangeable implementations behind it (a random player, MCTS, AlphaZero), so the CLI works the same whichever one runs. An implementation's internals, such as AlphaZero's network and position encoding, stay inside it.
+2. **AI:** chooses moves. One interface, interchangeable implementations behind it (a random player, MCTS, AlphaZero), so the CLI doesn't depend on which one runs. An implementation's internals, such as AlphaZero's network and position encoding, are hidden from the CLI. How the CLI selects an implementation is still open.
 3. **CLI:** parses requests, calls the AI and game layers, formats the answers.
 
 Commands that need only the game layer (such as `status`) must not import PyTorch, so they answer in milliseconds.
@@ -37,7 +37,7 @@ Commands that need only the game layer (such as `status`) must not import PyTorc
 Tools around the engine are sibling modules in the same repository:
 
 - The **match runner** and the **TUI** talk to the engine only through the `ox-zero` command, so they exercise the real build.
-- **Training** uses the game and AI layers directly, because self-play needs search internals and speed that the CLI doesn't offer.
+- **Training** uses the game layer and the AlphaZero implementation's internals (network, encoding, search statistics) directly, because self-play needs them and the CLI doesn't expose them.
 
 ## Distribution
 

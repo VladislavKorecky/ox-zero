@@ -31,7 +31,7 @@ Searches the position and answers with the best move, plus more at higher [verbo
 
 - `--sims K` stops after `K` simulations, `K ≥ 1`.
 - `--time MS` stops after `MS` milliseconds of searching, `MS ≥ 1`. The limit covers this one call only. The engine knows nothing about a game clock, so a frontend playing timed games decides how much time each move gets.
-- With both, the search stops at whichever comes first. With neither, it runs 800 simulations, AlphaZero's per-move budget.
+- With both, the search stops at whichever comes first. With no limit given, it runs 800 simulations, AlphaZero's per-move budget.
 
 ### `analyse`
 
@@ -75,7 +75,7 @@ Moves are parsed strictly: a malformed move, an occupied or off-board cell, or a
 | `--device auto\|cpu\|mps\|cuda` | Where the network runs. | `auto` | `move`, `analyse` |
 | `--seed INT` | Seed for every random choice in the search. | random | `move`, `analyse` |
 | `--verbosity 0\|1\|2` | How much to report. | `1` | `move`, `analyse` |
-| `--sims K` | Simulation limit. | 800 if no `--time` | `move` |
+| `--sims K` | Simulation limit. | none | `move` |
 | `--time MS` | Time limit in milliseconds. | none | `move` |
 | `--interval MS` | Milliseconds between progress reports, `MS ≥ 1`. | 100 | `analyse` |
 
@@ -109,7 +109,7 @@ Moves are parsed strictly: a malformed move, an occupied or off-board cell, or a
 
 The **evaluation** is the expected score in `−1 … +1` from X's perspective, whoever is to move: positive is good for X, negative for O (see [scoring](../game-model.md#scoring)). The engine evaluates from the mover's perspective internally and converts once, so frontends never flip signs.
 
-For a **finished game**, `move` and `analyse` answer at once, without searching: the result and, from verbosity 1, its exact evaluation (`+1`, `−1` or `0`). There is no move.
+For a **finished game**, `move` and `analyse` answer at once, without searching or progress reports: the result and, from verbosity 1, its exact evaluation (`+1`, `−1` or `0`). There is no move.
 
 ### Progress reports
 
@@ -143,13 +143,13 @@ On failure, the engine prints the error as its answer, on stdout like every answ
 | 5 | `model_error` | The weights can't be loaded or don't match the board size. |
 | 6 | `device_unavailable` | The requested device isn't available. |
 
-When a request has several problems, the first failing check decides the error. Checks run in the order usage, model, device, position, moves (`status` skips model and device). The model comes first because it sets the board size.
+When a request has several problems, the first failing check decides the error. Checks run in the order usage, model, device, position, moves (`status` skips model and device). The model comes first because it sets the board size, so even a finished game needs a loadable model.
 
 ## Process behaviour
 
 The details below matter mainly for implementing the engine or writing a frontend.
 
-- **Always a move.** In a game still in progress, `move` and `analyse` complete at least one simulation before answering, whatever the limits or however early they are stopped.
+- **Always a move.** In a game still in progress, `move` and `analyse` complete at least one simulation before answering, whatever the limits or however early they are stopped, and the first progress report of `analyse` waits for it.
 - **Clocks.** `--time` and `--interval` count from the start of the search, after startup and model loading.
 - **Memory.** The search tree of `analyse` has no size limit, so an analysis left running long enough runs out of memory.
 - **Closed stdout.** If the reader has gone when the engine writes, for example because Ctrl-C also ended the program at the other end of a pipe, the engine exits quietly with the exit code the answer would have had.
