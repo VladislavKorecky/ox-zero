@@ -21,7 +21,7 @@ Every invocation is single-shot: it reads its flags, answers, and exits. Inputs 
 - The number of cells must be a perfect square `N² ≥ 9`. `N` is read from the string. `analyse` also requires `N` to match the model's board size; a mismatch is a `model_error`.
 - Side to move, ply and result all follow from the board, so the string carries nothing else.
 
-Without `--position`, the start is the empty board: of the model's size for `analyse`, 12×12 for `status`.
+Without `--position`, the start is the empty board: of the model's board size for `analyse`, 12×12 for `status`.
 
 **Validity.** The engine checks only what it needs to work correctly:
 
@@ -58,7 +58,7 @@ A search runs simulations one after another: each walks down the search tree, ev
 | `--format text\|json` | Output format. | `text` | all |
 | `--sims K`, `--time MS` | Search limits (see above). | 800 simulations, no time limit | `analyse` |
 | `--seed INT` | Seed for every random choice in the search. | random | `analyse` |
-| `--model PATH` | Weights file. | default location | `analyse` |
+| `--model PATH` | Weights file. Required. | — | `analyse` |
 | `--device auto\|cpu\|mps\|cuda` | Where the network runs. | `auto` | `analyse` |
 | `--verbosity 0\|1\|2` | How much to report (see below). | `1` | `analyse` |
 | `--stream` | Report progress during the search, not only at the end. | off | `analyse` |

@@ -10,7 +10,7 @@ Training is not part of the engine. Training and evaluation code imports the sam
 
 ## Statelessness
 
-Every request carries everything the answer depends on: the position and moves, the search budget, the seed, the model and the device. Beyond the request, the answer depends only on the software versions. The answer is a function of that input alone. Defaults count as input: without `--seed`, the seed is random, so the answer is one valid sample; without `--model`, the answer depends on whatever weights sit at the default location.
+Every request carries everything the answer depends on: the position and moves, the search budget, the seed, the model and the device. Beyond the request, the answer depends only on the software versions. The answer is a function of that input alone. Without `--seed`, the seed is random, so the answer is one valid sample.
 
 - **Reproducibility.** With `--seed` and no time limit (`--time`), the same input gives the same output on the same device and software versions. To make this hold on GPUs, a seeded search switches PyTorch to deterministic algorithms in warn-only mode (and sets up cuBLAS for it on CUDA), so an operation without a deterministic version runs anyway instead of crashing; where that happens, the guarantee doesn't hold. A time limit makes the result depend on hardware speed, so time-limited searches are excluded.
 - **Nothing carries over between requests.** Every call is a fresh process, so no earlier request can influence an answer.
@@ -40,5 +40,5 @@ Commands that need only the rules (such as `status`) must not import PyTorch, so
 ## Distribution
 
 - **Package:** a Python package defined in `pyproject.toml` that exposes the `ox-zero` command. Development uses [uv](https://docs.astral.sh/uv/), whose lockfile (`uv.lock`) pins every dependency. Users install it with `uv tool install`.
-- **Non-code content:** model weights and other data ship separately from the package, for example as release files, because they are large and change more often than the code. The engine reads weights from `--model PATH`, with a default location as a convenience.
+- **Non-code content:** model weights and other data ship separately from the package, for example as release files, because they are large and change more often than the code. The engine reads weights only from `--model PATH`, which `analyse` requires, so the model is always visible in the request.
 - **Devices:** CPU, Apple GPU (MPS) and CUDA, chosen with `--device`, which auto-detects by default.
