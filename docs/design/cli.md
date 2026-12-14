@@ -9,7 +9,7 @@ How to talk to the engine. What it is on the inside is in [architecture](archite
 | `ox-zero move` | Searches a position within a limit and reports the best move. For playing. | Yes |
 | `ox-zero analyse` | Searches a position until stopped, streaming progress. For analysis. | Yes |
 | `ox-zero status` | Reports whose turn it is, the result and the legal moves. Pure rules, no search. | No |
-| `ox-zero` (bare) | Prints help and exits with code 2. | — |
+| `ox-zero` (bare) | Prints help to stderr and exits with code 2. | — |
 
 Every invocation is single-shot: it reads its flags, answers, and exits. Inputs are set with flags only.
 
@@ -60,9 +60,9 @@ A search runs simulations one after another: each walks down the search tree, ev
 
 ### `analyse`: endless search
 
-`analyse` searches until it is stopped, printing a progress report every `--interval` milliseconds. A stop signal ends it, as described below; that is the normal way to end `analyse`, not an error. In a game still in progress, it completes at least one simulation before answering, so even an immediate stop gets a move.
+`analyse` searches until it is stopped, printing a progress report every `--interval` milliseconds. The interval clock starts when the search starts, and the first report comes after the first simulation at the earliest, so every report has a move. A stop signal ends it, as described below; that is the normal way to end `analyse`, not an error. In a game still in progress, it completes at least one simulation before answering, so even an immediate stop gets a move.
 
-The seed fixes the sequence of simulations, so two runs with the same seed agree whenever they are stopped after the same number of simulations, within the limits of the [reproducibility](architecture.md#statelessness) guarantee.
+The seed fixes the sequence of simulations, so two runs with the same seed give the same final answer whenever they are stopped after the same number of simulations (see [reproducibility](architecture.md#statelessness)).
 
 The search tree grows with every simulation and has no size limit, so an analysis left running long enough eventually runs out of memory.
 
@@ -73,8 +73,9 @@ In text, a progress report is a block that starts with `~` and ends with a blank
 Both searching commands handle stop signals the same way, from the moment they start:
 
 - The first SIGINT (as with Ctrl-C) or SIGTERM stops the search early: the engine finishes the current simulation (completing the guaranteed first one if needed), prints the final answer with the best move so far and exits with code 0.
-- A second signal ends the process at once, without an answer, with the conventional exit code 128 + the signal number (130 for SIGINT, 143 for SIGTERM). It is the way out of a slow startup or a stuck search.
-- If stdout has been closed when the engine writes, for example because Ctrl-C also ended the program reading a pipe, the engine exits quietly with code 0.
+- A second signal ends the process at once, without an answer: the engine restores the default handler and re-raises the signal, so the parent sees it killed by that signal (shells report 130 for SIGINT, 143 for SIGTERM). It is the way out of a slow startup or a stuck search.
+
+`status` answers in milliseconds and keeps the default signal behaviour.
 
 ## Other flags
 
@@ -94,7 +95,7 @@ A flag given to a command it doesn't apply to is a `usage_error`.
 
 ## Output
 
-Answers go to stdout, in the format chosen with `--format`:
+Answers go to stdout, in the format chosen with `--format`. If stdout has been closed when the engine writes, for example because Ctrl-C also ended the program reading a pipe, the engine exits quietly with the exit code the answer would have had.
 
 - **Text** is for people. An answer is a block that starts with `=` (success) or `?` (error), may span several lines, and ends with a blank line. Blank lines never appear inside a block, so the blank line always marks the end.
 - **JSON** is for programs. Every report is one JSON object on its own line (JSON Lines), and the answer carries `"final": true`.
@@ -120,7 +121,7 @@ When a request has several problems, the first check to fail decides the error. 
 | Exit code | `code` | Meaning |
 |---|---|---|
 | 0 | — | Success, including reporting a finished game and a search ending after a stop signal. |
-| 130, 143 | — | Ended at once by a second stop signal, without an answer (see [stopping](#stopping)). |
+| 130, 143 | — | As reported by shells: killed by a second stop signal, without an answer (see [stopping](#stopping)). |
 | 1 | `internal_error` | A bug in the engine. |
 | 2 | `usage_error` | Unknown command or bad flags. |
 | 3 | `invalid_position` | The cell count isn't a valid board, or the mark counts leave no side to move. |
