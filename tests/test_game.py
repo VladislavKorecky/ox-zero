@@ -265,20 +265,45 @@ def test_filling_the_board_without_a_pattern_is_a_draw() -> None:
 
 @pytest.mark.parametrize(
     ("text", "n", "expected"),
-    [("0,0", 12, 0), ("5,6", 12, 66), ("11,11", 12, 143), ("2,1", 3, 7), ("05,06", 12, 66)],
+    [
+        ("0,0", 12, 0),
+        ("5,6", 12, 66),
+        ("11,11", 12, 143),
+        ("2,1", 3, 7),
+        ("05,06", 12, 66),
+        ("-0,3", 12, 3),
+    ],
 )
 def test_parse_move(text: str, n: int, expected: int) -> None:
     assert parse_move(text, n) == expected
 
 
-@pytest.mark.parametrize("text", ["12,0", "0,12", "-1,3", "3,-1", "99,99"])
+@pytest.mark.parametrize(
+    "text", ["12,0", "0,12", "-1,3", "3,-1", "99,99", "1" * 5000 + ",0", "0,-" + "1" * 5000]
+)
 def test_parse_move_rejects_off_board_cells(text: str) -> None:
     with pytest.raises(IllegalMoveError):
         parse_move(text, 12)
 
 
 @pytest.mark.parametrize(
-    "text", ["", "5", "5,", ",5", "5,6,7", "a,b", " 5,6", "5,6 ", "5, 6", "+1,2", "5;6", "1.0,2"]
+    "text",
+    [
+        "",
+        "5",
+        "5,",
+        ",5",
+        "5,6,7",
+        "a,b",
+        " 5,6",
+        "5,6 ",
+        "5, 6",
+        "+1,2",
+        "5;6",
+        "1.0,2",
+        "５,６",
+        "٥,٦",
+    ],
 )
 def test_parse_move_rejects_malformed_text(text: str) -> None:
     with pytest.raises(IllegalMoveError):

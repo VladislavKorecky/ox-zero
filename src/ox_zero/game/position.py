@@ -43,7 +43,7 @@ class Position:
 
 MIN_SIZE = 3
 DIRECTIONS = ((0, 1), (1, 0), (1, 1), (1, -1))
-_MOVE_PATTERN = re.compile(r"(\d+),(\d+)")
+_MOVE_PATTERN = re.compile(r"(-?[0-9]+),(-?[0-9]+)")
 _POSITION_CHARS = {"X": Mark.X, "x": Mark.X, "O": Mark.O, "o": Mark.O, "_": Mark.EMPTY}
 
 
@@ -138,12 +138,15 @@ def parse_move(text: str, n: int) -> int:
     """Read a move written `row,col` (zero-indexed) on an N×N board as a flat index."""
     match = _MOVE_PATTERN.fullmatch(text)
     if match is None:
-        if re.fullmatch(r"-?\d+,-?\d+", text):
-            raise IllegalMoveError(f"move {text} is off the {n}×{n} board")
         raise IllegalMoveError(f"malformed move {text!r}: expected row,col")
+    off_board = IllegalMoveError(f"move {text} is off the {n}×{n} board")
+    # Too many significant digits is off the board, and checking first keeps int() within
+    # Python's limit on digits it converts.
+    if any(len(number.lstrip("-").lstrip("0")) > len(str(n)) for number in match.groups()):
+        raise off_board
     row, col = int(match[1]), int(match[2])
-    if row >= n or col >= n:
-        raise IllegalMoveError(f"move {text} is off the {n}×{n} board")
+    if not (0 <= row < n and 0 <= col < n):
+        raise off_board
     return from_row_col(row, col, n)
 
 
