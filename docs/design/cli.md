@@ -81,9 +81,9 @@ Answers go to stdout, in the format chosen with `--format`:
 | 1 | Also the evaluation and the game status. |
 | 2 | Also the move probabilities, visit counts, expected line of play, simulations run and time used. |
 
-The evaluation is the expected score in `−1 … +1` for the player to move: the [scoring](../game-model.md#scoring) table's value for that player's column.
+The evaluation is the expected score in `−1 … +1` from X's perspective, whoever is to move: the [scoring](../game-model.md#scoring) table's value for X. Positive is good for X, negative good for O. Inside, the engine evaluates from the mover's perspective; the CLI converts once, so frontends never flip signs.
 
-A finished game has nobody to move, so at every verbosity level `analyse` reports only the result (X wins, O wins or draw), with no move and no evaluation.
+For a finished game, `analyse` answers immediately with the result (X wins, O wins or draw) and its exact evaluation (`+1`, `−1` or `0`), with no move and no search.
 
 **Streaming.** With `--stream`, the engine prints a progress report every `--stream-interval` and a final answer at the end. In text, a progress report is a block that starts with `~` and ends with a blank line, followed at the end by the usual `=` or `?` answer block. In JSON, progress objects carry `"final": false`. Every report carries the full information for the chosen verbosity, not only what changed. An error during the search ends the stream: the error is the answer. Progress reports depend on timing, so only the final answer falls under the [reproducibility](architecture.md#statelessness) guarantee.
 
