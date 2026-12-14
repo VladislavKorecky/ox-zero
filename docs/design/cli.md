@@ -97,6 +97,8 @@ A flag given to a command it doesn't apply to is a `usage_error`.
 
 Answers go to stdout, in the format chosen with `--format`. If stdout has been closed when the engine writes, for example because Ctrl-C also ended the program reading a pipe, the engine exits quietly with the exit code the answer would have had.
 
+The two formats:
+
 - **Text** is for people. An answer is a block that starts with `=` (success) or `?` (error), may span several lines, and ends with a blank line. Blank lines never appear inside a block, so the blank line always marks the end.
 - **JSON** is for programs. Every report is one JSON object on its own line (JSON Lines), and the answer carries `"final": true`.
 
