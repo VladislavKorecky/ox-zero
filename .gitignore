@@ -227,3 +227,4 @@ CLAUDE.local.md
 
 # Model weights (shipped separately from the package)
 *.pt
+!tests/**/*.pt
