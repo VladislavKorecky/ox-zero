@@ -224,3 +224,6 @@ __marimo__/
 
 # Personal Claude instructions (machine-local)
 CLAUDE.local.md
+
+# Model weights (shipped separately from the package)
+*.pt
