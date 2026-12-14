@@ -68,7 +68,10 @@ A flag given to a command it doesn't apply to is a `usage_error`.
 
 ## Output
 
-Answers go to stdout, in the format chosen with `--format`.
+Answers go to stdout, in the format chosen with `--format`:
+
+- **Text** is for people. An answer is a block that starts with `=` (success) or `?` (error), may span several lines, and ends with a blank line. Blank lines never appear inside a block, so the blank line always marks the end. This follows GTP, the Go engine protocol.
+- **JSON** is for programs. Every report is one JSON object on its own line (JSON Lines), and the answer carries `"final": true`.
 
 **Verbosity levels** for `analyse`:
 
@@ -82,11 +85,11 @@ The evaluation is the expected score in `−1 … +1` for the player to move: th
 
 A finished game has nobody to move, so at every verbosity level `analyse` reports only the result (X wins, O wins or draw), with no move and no evaluation.
 
-**Streaming.** With `--stream`, the engine prints a progress report every `--stream-interval` and a final answer at the end. In JSON, every report is one JSON object on its own line (JSON Lines), and the final one is marked as final. In text, every report is one line. An error during the search ends the stream: the error is the final report. Progress reports depend on timing, so only the final answer falls under the [reproducibility](architecture.md#statelessness) guarantee.
+**Streaming.** With `--stream`, the engine prints a progress report every `--stream-interval` and a final answer at the end. In text, a progress report is a block that starts with `~` and ends with a blank line, followed at the end by the usual `=` or `?` answer block. In JSON, progress objects carry `"final": false`. Every report carries the full information for the chosen verbosity, not only what changed. An error during the search ends the stream: the error is the answer. Progress reports depend on timing, so only the final answer falls under the [reproducibility](architecture.md#statelessness) guarantee.
 
 ## Errors
 
-On failure, the engine exits with a non-zero code and describes the error in the chosen format: in JSON, `{"error": {"code": "...", "message": "..."}, "final": true}` on stdout; in text, a message on stderr. The `code` string is stable, so frontends can react to it. The engine reads `--format` before any other flag, so even usage errors come in the chosen format; if `--format` itself is missing a valid value, the error is text on stderr.
+On failure, the engine exits with a non-zero code and describes the error in the chosen format: in JSON, `{"error": {"code": "...", "message": "..."}, "final": true}` on stdout; in text, a `?` block on stderr. The `code` string is stable, so frontends can react to it. The engine reads `--format` before any other flag, so even usage errors come in the chosen format; if `--format` itself is missing a valid value, the error is text on stderr.
 
 When a request has several problems, the first check to fail decides the error. Checks run in this order: usage, model, device, position, moves (`status` skips model and device). The model comes first because `analyse` takes the board size from it, so even a finished game needs a loadable model.
 
