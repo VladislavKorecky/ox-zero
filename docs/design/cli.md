@@ -60,9 +60,11 @@ A search runs simulations one after another: each walks down the search tree, ev
 
 ### `analyse`: endless search
 
-`analyse` searches until it is stopped, printing a progress report every `--interval` milliseconds. Interrupting the process (SIGINT, as with Ctrl-C, or SIGTERM) stops it: the engine finishes the current simulation, prints the final answer and exits with code 0. Stopping is the normal way to end it, not an error. The engine completes at least one simulation before answering, so even an immediate stop gets a move.
+`analyse` searches until it is stopped, printing a progress report every `--interval` milliseconds. Interrupting the process (SIGINT, as with Ctrl-C, or SIGTERM) stops it: the engine finishes the current simulation, prints the final answer and exits with code 0. Stopping is the normal way to end it, not an error. The engine handles these signals from the moment it starts, so a stop during startup isn't a crash either. In a game still in progress, the engine completes at least one simulation before answering, so even an immediate stop gets a move.
 
-In text, a progress report is a block that starts with `~` and ends with a blank line; the final answer is the usual `=` block. In JSON, progress objects carry `"final": false`. Every report carries the full information for the chosen verbosity, not only what changed. An error during the search ends it: the error is the final answer.
+The seed fixes the sequence of simulations, so two runs with the same seed agree whenever they are stopped after the same number of simulations.
+
+In text, a progress report is a block that starts with `~` and ends with a blank line; the final answer is the usual `=` or `?` block. In JSON, progress objects carry `"final": false`. Every report carries the full information for the chosen verbosity, not only what changed. An error during the search ends it: the error is the final answer.
 
 ## Other flags
 
@@ -97,17 +99,17 @@ Answers go to stdout, in the format chosen with `--format`:
 
 The evaluation is the expected score in `−1 … +1` from X's perspective, whoever is to move: the [scoring](../game-model.md#scoring) table's value for X. Positive is good for X, negative good for O. Inside, the engine evaluates from the mover's perspective; the CLI converts once, so frontends never flip signs.
 
-For a finished game, both commands answer immediately with the result (X wins, O wins or draw) and its exact evaluation (`+1`, `−1` or `0`), with no move and no search.
+For a finished game, both commands answer immediately, with no move, no search and no progress reports. The answer holds the result (X wins, O wins or draw) and, from verbosity 1, its exact evaluation (`+1`, `−1` or `0`).
 
 ## Errors
 
-On failure, the engine exits with a non-zero code and describes the error in the chosen format: in JSON, `{"error": {"code": "...", "message": "..."}, "final": true}` on stdout; in text, a `?` block on stderr. The `code` string is stable, so frontends can react to it. The engine reads `--format` before any other flag, so even usage errors come in the chosen format; if `--format` itself is missing a valid value, the error is text on stderr.
+On failure, the engine exits with a non-zero code and describes the error in the chosen format: in JSON, `{"error": {"code": "...", "message": "..."}, "final": true}` on stdout; in text, a `?` block, also on stdout, like every answer, so a reader following the output always sees the final block. The `code` string is stable, so frontends can react to it. The engine reads `--format` before any other flag, so even usage errors come in the chosen format; if `--format` itself is missing a valid value, the error is text on stderr.
 
 When a request has several problems, the first check to fail decides the error. Checks run in this order: usage, model, device, position, moves (`status` skips model and device). The model comes first because `move` and `analyse` take the board size from it, so even a finished game needs a loadable model.
 
 | Exit code | `code` | Meaning |
 |---|---|---|
-| 0 | — | Success, including reporting a finished game. |
+| 0 | — | Success, including reporting a finished game and `analyse` ending after a stop signal. |
 | 1 | `internal_error` | A bug in the engine. |
 | 2 | `usage_error` | Unknown command or bad flags. |
 | 3 | `invalid_position` | The cell count isn't a valid board, or the mark counts leave no side to move. |
