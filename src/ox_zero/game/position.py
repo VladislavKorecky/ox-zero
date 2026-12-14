@@ -1,32 +1,15 @@
-"""Positions, moves, pattern detection and results, as described in docs/game-model.md."""
+"""Positions and the rules for moving between them, as described in docs/game-model.md."""
 
 import math
-import re
 from dataclasses import dataclass
-from enum import Enum, IntEnum
 
+from ox_zero.game.coordinates import format_move
+from ox_zero.game.errors import IllegalMoveError, InvalidPositionError
+from ox_zero.game.marks import Mark, Result
+from ox_zero.game.patterns import has_pattern_anywhere, has_pattern_through
 
-class Mark(IntEnum):
-    """What a cell holds. X and O are opposite in sign, so negating flips the perspective."""
-
-    EMPTY = 0
-    X = 1
-    O = -1  # noqa: E741
-
-
-class Result(Enum):
-    ONGOING = "ongoing"
-    X_WINS = "x_wins"
-    O_WINS = "o_wins"
-    DRAW = "draw"
-
-
-class InvalidPositionError(ValueError):
-    """The board size or the mark counts don't describe a position anyone can move from."""
-
-
-class IllegalMoveError(ValueError):
-    """A move is malformed, off the board, on an occupied cell, or made after the game ended."""
+MIN_SIZE = 3
+_POSITION_CHARS = {"X": Mark.X, "x": Mark.X, "O": Mark.O, "o": Mark.O, "_": Mark.EMPTY}
 
 
 @dataclass(frozen=True)
@@ -39,22 +22,6 @@ class Position:
     n: int
     cells: tuple[Mark, ...]
     result: Result
-
-
-MIN_SIZE = 3
-DIRECTIONS = ((0, 1), (1, 0), (1, 1), (1, -1))
-# A canonical integer: ASCII digits without leading zeros, optionally negative, but not -0.
-_MOVE_PATTERN = re.compile(r"(0|-?[1-9][0-9]*),(0|-?[1-9][0-9]*)")
-_POSITION_CHARS = {"X": Mark.X, "x": Mark.X, "O": Mark.O, "o": Mark.O, "_": Mark.EMPTY}
-
-
-def from_row_col(row: int, col: int, n: int) -> int:
-    """The flat index of an on-board cell."""
-    return row * n + col
-
-
-def to_row_col(move: int, n: int) -> tuple[int, int]:
-    return divmod(move, n)
 
 
 def empty_position(n: int) -> Position:
@@ -82,15 +49,7 @@ def parse_position(text: str) -> Position:
             "X must have as many marks as O or one more"
         )
     last_mover = Mark.X if x_count > o_count else Mark.O
-    # TODO: scans every candidate triple (O(N²)); only positions loaded from a string need it,
-    # so it stays simple until parsing shows up in a profile.
-    has_pattern = any(
-        _is_pattern(cells, n, (row, col), direction)
-        for row in range(n)
-        for col in range(n)
-        for direction in DIRECTIONS
-    )
-    return Position(n, cells, _result(cells, last_mover, has_pattern))
+    return Position(n, cells, _result(cells, last_mover, has_pattern_anywhere(cells, n)))
 
 
 def ply(position: Position) -> int:
@@ -122,58 +81,11 @@ def play(position: Position, move: int) -> Position:
     if not 0 <= move < n * n:
         raise IllegalMoveError(f"move {move} is off the {n}×{n} board")
     if position.cells[move] != Mark.EMPTY:
-        raise IllegalMoveError(f"cell {_format_move(move, n)} is occupied")
+        raise IllegalMoveError(f"cell {format_move(move, n)} is occupied")
     # TODO: copies all N² cells per move; switch to bitboards if self-play needs the speed.
     cells = position.cells[:move] + (mover,) + position.cells[move + 1 :]
     # The game was still running, so any pattern now must contain the new mark.
-    row, col = to_row_col(move, n)
-    has_pattern = any(
-        _is_pattern(cells, n, (row - k * dr, col - k * dc), (dr, dc))
-        for dr, dc in DIRECTIONS
-        for k in range(3)
-    )
-    return Position(n, cells, _result(cells, mover, has_pattern))
-
-
-def parse_move(text: str, n: int) -> int:
-    """Read a move written `row,col` (zero-indexed) on an N×N board as a flat index."""
-    shown = text if len(text) <= 20 else text[:20] + "…"
-    match = _MOVE_PATTERN.fullmatch(text)
-    if match is None:
-        raise IllegalMoveError(f"malformed move {shown!r}: expected row,col")
-    row, col = (_parse_coordinate(number, n) for number in match.groups())
-    if not (0 <= row < n and 0 <= col < n):
-        raise IllegalMoveError(f"move {shown} is off the {n}×{n} board")
-    return from_row_col(row, col, n)
-
-
-def _parse_coordinate(number: str, n: int) -> int:
-    """A canonical integer coordinate, or n if it has more digits than any on-board value.
-
-    Checking the length first keeps int() within its 4300-digit limit.
-    """
-    if len(number.lstrip("-")) > len(str(n)):
-        return n
-    return int(number)
-
-
-def _format_move(move: int, n: int) -> str:
-    row, col = to_row_col(move, n)
-    return f"{row},{col}"
-
-
-def _is_pattern(
-    cells: tuple[Mark, ...], n: int, start: tuple[int, int], direction: tuple[int, int]
-) -> bool:
-    """Whether the triple from `start` along `direction` lies on the board and reads XOX or OXO."""
-    (row, col), (dr, dc) = start, direction
-    end_row, end_col = row + 2 * dr, col + 2 * dc
-    if not (0 <= row < n and 0 <= col < n and 0 <= end_row < n and 0 <= end_col < n):
-        return False
-    first = cells[from_row_col(row, col, n)]
-    middle = cells[from_row_col(row + dr, col + dc, n)]
-    last = cells[from_row_col(end_row, end_col, n)]
-    return first != Mark.EMPTY and first == last and middle == -first
+    return Position(n, cells, _result(cells, mover, has_pattern_through(cells, n, move)))
 
 
 def _result(cells: tuple[Mark, ...], last_mover: Mark, has_pattern: bool) -> Result:
