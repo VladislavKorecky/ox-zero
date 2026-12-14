@@ -272,6 +272,7 @@ def test_filling_the_board_without_a_pattern_is_a_draw() -> None:
         ("2,1", 3, 7),
         ("05,06", 12, 66),
         ("-0,3", 12, 3),
+        ("0" * 5000 + "5,6", 12, 66),
     ],
 )
 def test_parse_move(text: str, n: int, expected: int) -> None:
@@ -308,3 +309,9 @@ def test_parse_move_rejects_off_board_cells(text: str) -> None:
 def test_parse_move_rejects_malformed_text(text: str) -> None:
     with pytest.raises(IllegalMoveError):
         parse_move(text, 12)
+
+
+def test_parse_move_error_does_not_repeat_huge_input() -> None:
+    with pytest.raises(IllegalMoveError) as error:
+        parse_move("1" * 5000 + ",0", 12)
+    assert len(str(error.value)) < 100

@@ -136,18 +136,25 @@ def play(position: Position, move: int) -> Position:
 
 def parse_move(text: str, n: int) -> int:
     """Read a move written `row,col` (zero-indexed) on an N×N board as a flat index."""
+    shown = text if len(text) <= 20 else text[:20] + "…"
     match = _MOVE_PATTERN.fullmatch(text)
     if match is None:
-        raise IllegalMoveError(f"malformed move {text!r}: expected row,col")
-    off_board = IllegalMoveError(f"move {text} is off the {n}×{n} board")
-    # Too many significant digits is off the board, and checking first keeps int() within
-    # Python's limit on digits it converts.
-    if any(len(number.lstrip("-").lstrip("0")) > len(str(n)) for number in match.groups()):
-        raise off_board
-    row, col = int(match[1]), int(match[2])
+        raise IllegalMoveError(f"malformed move {shown!r}: expected row,col")
+    row, col = (_parse_coordinate(number, n) for number in match.groups())
     if not (0 <= row < n and 0 <= col < n):
-        raise off_board
+        raise IllegalMoveError(f"move {shown} is off the {n}×{n} board")
     return from_row_col(row, col, n)
+
+
+def _parse_coordinate(number: str, n: int) -> int:
+    """A signed decimal coordinate, or n if it has more digits than any on-board value.
+
+    Leading zeros are dropped before int(), which refuses strings of over 4300 digits.
+    """
+    digits = number.lstrip("-").lstrip("0") or "0"
+    if len(digits) > len(str(n)):
+        return n
+    return -int(digits) if number.startswith("-") else int(digits)
 
 
 def _format_move(move: int, n: int) -> str:
