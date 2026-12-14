@@ -43,7 +43,8 @@ class Position:
 
 MIN_SIZE = 3
 DIRECTIONS = ((0, 1), (1, 0), (1, 1), (1, -1))
-_MOVE_PATTERN = re.compile(r"(-?[0-9]+),(-?[0-9]+)")
+# A canonical integer: ASCII digits without leading zeros, optionally negative, but not -0.
+_MOVE_PATTERN = re.compile(r"(0|-?[1-9][0-9]*),(0|-?[1-9][0-9]*)")
 _POSITION_CHARS = {"X": Mark.X, "x": Mark.X, "O": Mark.O, "o": Mark.O, "_": Mark.EMPTY}
 
 
@@ -147,14 +148,13 @@ def parse_move(text: str, n: int) -> int:
 
 
 def _parse_coordinate(number: str, n: int) -> int:
-    """A signed decimal coordinate, or n if it has more digits than any on-board value.
+    """A canonical integer coordinate, or n if it has more digits than any on-board value.
 
-    Leading zeros are dropped before int(), which refuses strings of over 4300 digits.
+    Checking the length first keeps int() within its 4300-digit limit.
     """
-    digits = number.lstrip("-").lstrip("0") or "0"
-    if len(digits) > len(str(n)):
+    if len(number.lstrip("-")) > len(str(n)):
         return n
-    return -int(digits) if number.startswith("-") else int(digits)
+    return int(number)
 
 
 def _format_move(move: int, n: int) -> str:
