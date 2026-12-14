@@ -41,4 +41,5 @@ Commands that need only the rules (such as `status`) must not import PyTorch, so
 
 - **Package:** a Python package defined in `pyproject.toml` that exposes the `ox-zero` command. Development uses [uv](https://docs.astral.sh/uv/), whose lockfile (`uv.lock`) pins every dependency. Users install it with `uv tool install`.
 - **Non-code content:** model weights and other data ship separately from the package, for example as release files, because they are large and change more often than the code. The engine reads weights only from `--model PATH`, which the searching commands require, so the model is always visible in the request.
+- **Platforms:** macOS and Linux. On Windows, the engine runs under WSL, because `analyse` is stopped with POSIX signals, which a Windows process can't receive from another one.
 - **Devices:** CPU, Apple GPU (MPS) and CUDA, chosen with `--device`, which auto-detects by default.
