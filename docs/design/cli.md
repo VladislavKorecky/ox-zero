@@ -44,8 +44,8 @@ The moves are played in order on top of `--position` (or the empty board), start
 
 A search runs simulations one after another: each walks down the search tree, evaluates one new position with the network, and updates the tree. Limits say when to stop and answer with the best move found:
 
-- `--sims K`: stop after `K` simulations. `K` is a whole number, at least 1.
-- `--time MS`: stop once `MS` milliseconds have passed. `MS` is a whole number, at least 1. The limit applies to this one call. The engine knows nothing about a game clock, so a frontend playing timed games decides how much time to give each move.
+- `--sims K`: stop after `K` simulations, `K ≥ 1`.
+- `--time MS`: stop once `MS` milliseconds have passed, `MS ≥ 1`. The limit applies to this one call. The engine knows nothing about a game clock, so a frontend playing timed games decides how much time to give each move.
 - Both given: stop at whichever comes first.
 - Neither given: 800 simulations, AlphaZero's per-move budget.
 
@@ -62,7 +62,7 @@ A search runs simulations one after another: each walks down the search tree, ev
 | `--device auto\|cpu\|mps\|cuda` | Where the network runs. | `auto` | `analyse` |
 | `--verbosity 0\|1\|2` | How much to report (see below). | `1` | `analyse` |
 | `--stream` | Report progress during the search, not only at the end. | off | `analyse` |
-| `--stream-interval MS` | Milliseconds between progress reports, a whole number, at least 1. Only with `--stream`. | 100 | `analyse` |
+| `--stream-interval MS` | Milliseconds between progress reports, `MS ≥ 1`. Only with `--stream`. | 100 | `analyse` |
 
 A flag given to a command it doesn't apply to is a `usage_error`.
 
