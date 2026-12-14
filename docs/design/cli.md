@@ -10,6 +10,7 @@ How to talk to the engine. What it is on the inside is in [architecture](archite
 $ ox-zero move --model m.pt --moves 5,5 5,6
 = 6,6
   eval +0.18
+  status ongoing
 
 ```
 
@@ -75,7 +76,7 @@ Moves are parsed strictly: a malformed move, an occupied or off-board cell, or a
 | `--device auto\|cpu\|mps\|cuda` | Where the network runs. | `auto` | `move`, `analyse` |
 | `--seed INT` | Seed for every random choice in the search. | random | `move`, `analyse` |
 | `--verbosity 0\|1\|2` | How much to report. | `1` | `move`, `analyse` |
-| `--sims K` | Simulation limit. | none | `move` |
+| `--sims K` | Simulation limit. | 800 simulations when no limit is given | `move` |
 | `--time MS` | Time limit in milliseconds. | none | `move` |
 | `--interval MS` | Milliseconds between progress reports, `MS ≥ 1`. | 100 | `analyse` |
 
@@ -85,18 +86,19 @@ Moves are parsed strictly: a malformed move, an occupied or off-board cell, or a
 
 ### Formats
 
-**Text** is for people. An answer is a block that starts with `=` (success) or `?` (error) and ends with a blank line. Blocks never contain blank lines, so the blank line always marks the end.
+**Text** is for people. An answer is a block that starts with `=` (success) or `?` (error) and ends with a blank line; `analyse` also prints [progress reports](#progress-reports) as blocks starting with `~`, and `move` prints none. Blocks never contain blank lines, so the blank line always marks the end.
 
 ```
 = 6,6
   eval +0.18
+  status ongoing
 
 ```
 
 **JSON** is for programs: one JSON object per line (JSON Lines), with `"final": true` on the answer.
 
 ```
-{"final": true, "best": [6,6], "eval": 0.18}
+{"final": true, "best": [6,6], "eval": 0.18, "status": "ongoing"}
 ```
 
 ### Content
@@ -142,6 +144,8 @@ On failure, the engine prints the error as its answer, on stdout like every answ
 | 4 | `illegal_move` | A move in `--moves` is malformed or illegal. |
 | 5 | `model_error` | The weights can't be loaded or don't match the board size. |
 | 6 | `device_unavailable` | The requested device isn't available. |
+
+A process killed by a second stop signal has no answer; shells report 130 or 143 (see [stopping](#stopping)).
 
 When a request has several problems, the first failing check decides the error. Checks run in the order usage, model, device, position, moves (`status` skips model and device). The model comes first because it sets the board size, so even a finished game needs a loadable model.
 
