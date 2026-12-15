@@ -44,7 +44,7 @@ The CLI owns the loop: it stops at the `--sims` and `--time` limits or on a sign
 
 ## Distribution
 
-- **Package:** a Python package defined in `pyproject.toml` that exposes the `ox-zero` command. Development uses [uv](https://docs.astral.sh/uv/), whose lockfile (`uv.lock`) pins every dependency. Users install it with `uv tool install`.
+- **Package:** a Python package defined in `pyproject.toml` that exposes the `ox-zero` command. Development uses [uv](https://docs.astral.sh/uv/), whose lockfile (`uv.lock`) pins every dependency. Each [release](../development.md#releases) attaches the built wheel and sdist, and users install the wheel with `uv tool install <wheel URL>`.
 - **Platforms:** macOS and Linux. On Windows, the engine runs under WSL, because stopping a search relies on POSIX signals.
 
 ## Reproducibility

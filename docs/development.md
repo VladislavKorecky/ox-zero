@@ -45,3 +45,12 @@ A release is made only when the shipped engine changes; changes to docs or tooli
 - **Patch:** a bug fix.
 
 While the major version is 0, the protocol is unstable and any release may break it. `1.0.0` declares it stable.
+
+To release, merge a pull request that raises the version, then tag its merge commit and push the tag:
+
+```
+git tag -a v0.2.0 <merge-commit> -m "v0.2.0"
+git push origin v0.2.0
+```
+
+The tag starts the Release workflow (`.github/workflows/release.yml`). It checks that the tag matches the version in `pyproject.toml`, builds the wheel and the sdist with `uv build`, smoke-tests the wheel and attaches both to the GitHub release. If the release doesn't exist yet, the workflow creates it as a draft, and the notes are written by hand before publishing it.
