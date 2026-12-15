@@ -36,5 +36,9 @@ class Search(Protocol):
 
 class Engine(Protocol):
     def start(self, position: Position, seed: int) -> Search:
-        """Begin searching a position whose game is still ongoing."""
+        """Begin searching a position whose game is still ongoing.
+
+        A finished game has nothing to search: the caller answers it without an engine, and
+        start raises ValueError if given one.
+        """
         ...

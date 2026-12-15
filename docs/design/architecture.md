@@ -51,6 +51,6 @@ The CLI owns the loop: it stops at the `--sims` and `--time` limits or on a sign
 
 Every request carries everything the answer depends on: the position and moves, the search limits and the seed. Beyond the request, only the software versions matter.
 
-- **With `--seed`**, the same request gives the same output on the same software versions. Without it, the seed is random, and the answer is one valid sample.
+- **With `--seed`**, the same request gives the same output on the same hardware and software versions. Without it, the seed is random, and the answer is one valid sample.
 - **Time-based output is excluded:** a `--time` limit, the progress reports of `analyse` (each shows wherever the search happens to be at that moment), and fields such as time used.
 - **Stopping early keeps it.** The search runs the same sequence of simulations either way, and stopping only picks the point at which to answer, so two runs stopped after the same number of simulations give the same answer.
