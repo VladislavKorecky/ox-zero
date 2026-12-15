@@ -49,6 +49,7 @@ def read_format(argv: list[str]) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """The parser for every command and its flags, as listed in docs/design/cli.md#flags."""
     parser = _Parser(
         prog="ox-zero", description="Answers questions about OXOX positions, one call at a time."
     )
@@ -77,6 +78,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
 
 
 def _positive(text: str) -> int:
+    """An argparse type for limits that must be at least 1."""
     value = int(text)
     if value < 1:
         raise argparse.ArgumentTypeError(f"must be at least 1, got {value}")

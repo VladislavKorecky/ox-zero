@@ -7,7 +7,7 @@ import time
 import traceback
 from argparse import Namespace
 
-from ox_zero.ai import Engine, RandomEngine
+from ox_zero.ai import Engine, RandomEngine, Snapshot
 from ox_zero.cli.answers import Answer, Error, Eval, Move, MoveStats, render
 from ox_zero.cli.args import UsageError, build_parser, parse, read_format
 from ox_zero.game import (
@@ -66,6 +66,7 @@ def main(argv: list[str] | None = None, engine: Engine = ENGINE) -> int:
 
 
 def _status(request: Namespace, engine: Engine) -> Answer:
+    """Answer `status`: the game status, the side to move and the legal moves. No search."""
     position = _position(request)
     mover = to_move(position)
     return Answer(
@@ -78,64 +79,83 @@ def _status(request: Namespace, engine: Engine) -> Answer:
 
 
 def _search(request: Namespace, engine: Engine) -> Answer:
+    """Answer `move`: search within the limits and report the fields its verbosity asks for."""
     position = _position(request)
     if position.result is not Result.ONGOING:
-        fields = [("status", position.result.value)]
-        if request.verbosity >= 1:
-            fields.append(("eval", Eval(_RESULT_VALUES[position.result])))
-        return Answer(tuple(fields))
+        return _finished(position, request.verbosity)
 
-    no_limit = request.sims is None and request.time is None
-    sims_limit = DEFAULT_SIMS if no_limit else request.sims
-    seed = request.seed if request.seed is not None else secrets.randbits(64)
-    started = time.monotonic()
-    search = engine.start(position, seed)
-    simulations = 0
-    # TODO: handle stop signals as docs/design/cli.md#stopping says; due with `analyse` (#11).
-    while True:  # at least one simulation, whatever the limits
-        search.step()
-        simulations += 1
-        elapsed_ms = (time.monotonic() - started) * 1000
-        if _reached(simulations, sims_limit) or _reached(elapsed_ms, request.time):
-            break
-    snapshot = search.snapshot()
-
+    snapshot, elapsed_ms = _run(engine, position, request)
     n = position.n
     fields = [("best", _move(snapshot.best, n))]
-    if request.verbosity >= 1:
-        # The engine evaluates for the side to move; X and O are +1 and −1. Adding 0.0 turns
-        # the −0.0 that negating an even evaluation gives into 0.0, which JSON shows too.
-        fields.append(("eval", Eval(snapshot.value * to_move(position) + 0.0)))
-        fields.append(("status", position.result.value))
-    if request.verbosity >= 2:
-        legal = sorted(legal_moves(position), key=lambda move: -snapshot.visits.get(move, 0))
-        fields += [
-            ("line", tuple(_move(move, n) for move in snapshot.line)),
-            ("sims", snapshot.simulations),
-            ("time", int(elapsed_ms)),
-            (
-                "moves",
-                tuple(
-                    MoveStats(
-                        _move(move, n),
-                        snapshot.probabilities.get(move, 0.0),
-                        snapshot.visits.get(move, 0),
-                    )
-                    for move in legal
-                ),
-            ),
-        ]
+    if request.verbosity < 1:
+        return Answer(tuple(fields))
+
+    # The engine evaluates for the side to move; X and O are +1 and −1. Adding 0.0 turns
+    # the −0.0 that negating an even evaluation gives into 0.0, which JSON shows too.
+    fields.append(("eval", Eval(snapshot.value * to_move(position) + 0.0)))
+    fields.append(("status", position.result.value))
+    if request.verbosity < 2:
+        return Answer(tuple(fields))
+
+    fields.append(("line", tuple(_move(move, n) for move in snapshot.line)))
+    fields.append(("sims", snapshot.simulations))
+    fields.append(("time", int(elapsed_ms)))
+    fields.append(("moves", _move_stats(snapshot, position)))
     return Answer(tuple(fields))
 
 
 _COMMANDS = {"move": _search, "status": _status}
 
 
+def _finished(position: Position, verbosity: int) -> Answer:
+    """Answer a search request on a finished game at once: its result and exact evaluation."""
+    fields = [("status", position.result.value)]
+    if verbosity >= 1:
+        fields.append(("eval", Eval(_RESULT_VALUES[position.result])))
+    return Answer(tuple(fields))
+
+
+def _run(engine: Engine, position: Position, request: Namespace) -> tuple[Snapshot, float]:
+    """Search until a limit is reached, but at least one simulation.
+
+    Returns the final snapshot and the milliseconds spent searching.
+    """
+    no_limit = request.sims is None and request.time is None
+    sims_limit = DEFAULT_SIMS if no_limit else request.sims
+    seed = secrets.randbits(64) if request.seed is None else request.seed
+
+    started = time.monotonic()
+    search = engine.start(position, seed)
+    simulations = 0
+    # TODO: handle stop signals as docs/design/cli.md#stopping says; due with `analyse` (#11).
+    while True:
+        search.step()
+        simulations += 1
+        elapsed_ms = (time.monotonic() - started) * 1000
+        if _reached(simulations, sims_limit) or _reached(elapsed_ms, request.time):
+            return search.snapshot(), elapsed_ms
+
+
+def _move_stats(snapshot: Snapshot, position: Position) -> tuple[MoveStats, ...]:
+    """Every legal move with its probability and visits, most visited first.
+
+    Ties stay in flat-index order, because sorted() is stable and legal_moves is ascending.
+    """
+    legal = sorted(legal_moves(position), key=lambda move: -snapshot.visits.get(move, 0))
+    return tuple(
+        MoveStats(
+            _move(move, position.n),
+            snapshot.probabilities.get(move, 0.0),
+            snapshot.visits.get(move, 0),
+        )
+        for move in legal
+    )
+
+
 def _position(request: Namespace) -> Position:
     """The starting position with the moves played on it, checked in that order."""
-    if request.position is None:
-        position = empty_position(DEFAULT_SIZE)
-    else:
+    position = empty_position(DEFAULT_SIZE)
+    if request.position is not None:
         position = parse_position(request.position)
     for number, text in enumerate(request.moves, start=1):
         try:
@@ -146,15 +166,17 @@ def _position(request: Namespace) -> Position:
 
 
 def _reached(value: float, limit: int | None) -> bool:
+    """Whether a search has reached a limit; None means no limit."""
     return limit is not None and value >= limit
 
 
 def _move(move: int, n: int) -> Move:
+    """A flat index as the row and column the output shows."""
     return Move(*to_row_col(move, n))
 
 
 def _write(text: str, exit_code: int) -> int:
-    """Print the answer; if the reader has gone, exit quietly with the same code."""
+    """Print the answer and pass the exit code through; if the reader has gone, stay quiet."""
     try:
         sys.stdout.write(text)
         sys.stdout.flush()
