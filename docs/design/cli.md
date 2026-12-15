@@ -7,7 +7,7 @@ How to talk to the engine. What it is on the inside is in [architecture](archite
 `ox-zero` answers questions about OXOX positions. Every call is one request and one answer: the engine reads its flags, prints the answer to stdout and exits, remembering nothing between calls.
 
 ```
-$ ox-zero move --model m.pt --moves 5,5 5,6
+$ ox-zero move --moves 5,5 5,6
 = 6,6
   eval +0.18
   status ongoing
@@ -18,11 +18,11 @@ Example layouts in this document are illustrative. The exact fields are settled 
 
 ## Commands
 
-| Command | Purpose | Needs a model |
-|---|---|---|
-| `move` | Find a move to play: search within a limit, then answer. | Yes |
-| `analyse` | Analyse a position: search until stopped, reporting progress. | Yes |
-| `status` | Whose turn it is, the result and the legal moves. Pure rules, no search. | No |
+| Command | Purpose |
+|---|---|
+| `move` | Find a move to play: search within a limit, then answer. |
+| `analyse` | Analyse a position: search until stopped, reporting progress. |
+| `status` | Whose turn it is, the result and the legal moves. Pure rules, no search. |
 
 Bare `ox-zero` prints help to stderr and exits with code 2.
 
@@ -40,7 +40,7 @@ Searches the position until it is stopped, printing a [progress report](#progres
 
 ### `status`
 
-Reports the side to move, the result (ongoing, X wins, O wins or draw) and the legal moves. It needs no model and answers in milliseconds.
+Reports the side to move, the result (ongoing, X wins, O wins or draw) and the legal moves. It runs no search and answers in milliseconds.
 
 ## Inputs
 
@@ -49,9 +49,9 @@ Reports the side to move, the result (ongoing, X wins, O wins or draw) and the l
 `--position` takes the board's cells in flat-index order: row 0 from left to right, then row 1, and so on (see [game model](../game-model.md#coordinates)).
 
 - `X` or `x` is an X mark, `O` or `o` an O mark, `_` an empty cell. Every other character is ignored, so `/`, spaces or newlines can make the string readable: `X_O_…/____…`.
-- The board size `N` is read from the cell count, which must be a perfect square `N² ≥ 9`. For `move` and `analyse` it must also match the model's board size.
+- The board size `N` is read from the cell count, which must be a perfect square `N² ≥ 9`.
 - Side to move, ply and result all follow from the board, so the string carries nothing else.
-- Without `--position`, the start is the empty board: the model's size for `move` and `analyse`, 12×12 for `status`.
+- Without `--position`, the start is the empty 12×12 board.
 
 The engine checks only what it needs to work: the cell count, and that X has as many marks as O or exactly one more (otherwise nobody is to move). Positions that legal play can't produce but that do no harm, such as a board with several patterns, are accepted. A board with any pattern is won by the player who moved last (X if X has more marks, otherwise O). A full board without a pattern is a draw.
 
@@ -60,7 +60,7 @@ The engine checks only what it needs to work: the cell count, and that X has as 
 A move is written `row,col`, zero-indexed from the top left. `--moves` takes any number of moves as separate arguments and plays them in order on top of the starting position:
 
 ```
-ox-zero move --model m.pt --position <start> --moves 5,5 5,6 6,6
+ox-zero move --position <start> --moves 5,5 5,6 6,6
 ```
 
 `row` and `col` are canonical decimal integers: ASCII digits with no leading zeros (`0`, `5`, `11`), optionally preceded by `-`. Anything else is malformed, including `05`, `+1`, `-0`, spaces and non-ASCII digits. A negative coordinate is well-formed but off the board.
@@ -74,15 +74,13 @@ Moves are parsed strictly: a malformed move, an occupied or off-board cell, or a
 | `--position STR` | Starting position. | empty board | all |
 | `--moves M…` | Moves played on top of it. | none | all |
 | `--format text\|json` | Output format. | `text` | all |
-| `--model PATH` | Weights file. Required. | — | `move`, `analyse` |
-| `--device auto\|cpu\|mps\|cuda` | Where the network runs. | `auto` | `move`, `analyse` |
 | `--seed INT` | Seed for every random choice in the search. | random | `move`, `analyse` |
 | `--verbosity 0\|1\|2` | How much to report. | `1` | `move`, `analyse` |
 | `--sims K` | Simulation limit. | 800 simulations when no limit is given | `move` |
 | `--time MS` | Time limit in milliseconds. | none | `move` |
 | `--interval MS` | Milliseconds between progress reports, `MS ≥ 1`. | 100 | `analyse` |
 
-**Every combination of a command's flags is valid.** Flags can be required or limited to a range, but no flag forbids or depends on another. Behaviour that would need that gets its own command instead. Values can still contradict each other, such as a position that doesn't match the model's board size, which is an error about the values. A flag given to a command that doesn't take it is a `usage_error`.
+**Every combination of a command's flags is valid.** Flags can be required or limited to a range, but no flag forbids or depends on another. Behaviour that would need that gets its own command instead. Values can still contradict each other, such as a move in `--moves` onto a cell that `--position` already fills, which is an error about the values. A flag given to a command that doesn't take it is a `usage_error`.
 
 ## Output
 
@@ -144,19 +142,17 @@ On failure, the engine prints the error as its answer, on stdout like every answ
 | 2 | `usage_error` | Unknown command or bad flags. |
 | 3 | `invalid_position` | The cell count isn't a valid board, or the mark counts leave nobody to move. |
 | 4 | `illegal_move` | A move in `--moves` is malformed or illegal. |
-| 5 | `model_error` | The weights can't be loaded or don't match the board size. |
-| 6 | `device_unavailable` | The requested device isn't available. |
 
 A process killed by a second stop signal has no answer; shells report 130 or 143 (see [stopping](#stopping)).
 
-When a request has several problems, the first failing check decides the error. Checks run in the order usage, model, device, position, moves (`status` skips model and device). The model comes first because it sets the board size, so even a finished game needs a loadable model.
+When a request has several problems, the first failing check decides the error. Checks run in the order usage, position, moves.
 
 ## Process behaviour
 
 The details below matter mainly for implementing the engine or writing a frontend.
 
 - **Always a move.** In a game still in progress, `move` and `analyse` complete at least one simulation before answering, whatever the limits or however early they are stopped, and the first progress report of `analyse` waits for it.
-- **Clocks.** `--time` and `--interval` count from the start of the search, after startup and model loading.
+- **Clocks.** `--time` and `--interval` count from the start of the search, after startup.
 - **Memory.** The search tree of `analyse` has no size limit, so an analysis left running long enough runs out of memory.
 - **Closed stdout.** If the reader has gone when the engine writes, for example because Ctrl-C also ended the program at the other end of a pipe, the engine exits quietly with the exit code the answer would have had.
 - **Reproducibility** is described in [architecture](architecture.md#reproducibility).
