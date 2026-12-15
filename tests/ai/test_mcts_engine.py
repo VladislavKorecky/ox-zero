@@ -74,8 +74,8 @@ def test_blocks_an_immediate_loss() -> None:
 
 
 def test_evaluation_is_from_the_movers_perspective() -> None:
-    # O to move wins at once by playing 2 (O X O), so the evaluation is +1 for O.
-    snapshot = run(parse_position("OX__/X___/____/____"), 0, 300)
+    # O to move wins at once by playing 2 (O X O), its only win, so the evaluation is +1 for O.
+    snapshot = run(parse_position("OX__/____/____/___X"), 0, 300)
     assert snapshot.best == 2
     assert snapshot.value == 1.0
 
