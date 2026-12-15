@@ -76,10 +76,10 @@ def play(position: Position, move: int) -> Position:
     """The position after the side to move fills the cell at flat index `move`."""
     mover = to_move(position)
     n = position.n
-    if mover is None:
-        raise IllegalMoveError(f"cannot play {format_move(move, n)}: the game has already ended")
     if not 0 <= move < n * n:
         raise IllegalMoveError(f"move {move} is off the {n}×{n} board")
+    if mover is None:
+        raise IllegalMoveError(f"cannot play {format_move(move, n)}: the game has already ended")
     if position.cells[move] != Mark.EMPTY:
         raise IllegalMoveError(f"cell {format_move(move, n)} is occupied")
     # TODO: copies all N² cells per move; switch to bitboards if self-play needs the speed.

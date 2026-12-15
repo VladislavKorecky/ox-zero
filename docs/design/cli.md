@@ -26,7 +26,7 @@ Bare `ox-zero` prints help to stderr and exits with code 2. `--help` (or `-h`), 
 
 ### `move`
 
-Searches the position and answers with the best move, plus more at higher [verbosity](#content). The search stops at a limit:
+Searches the position and answers with the best move, plus more at higher [verbosity](#move-and-analyse). The search stops at a limit:
 
 - `--sims K` stops after `K` simulations, `K ≥ 1`.
 - `--time MS` stops after `MS` milliseconds of searching, `MS ≥ 1`. The limit covers this one call only. The engine knows nothing about a game clock, so a frontend playing timed games decides how much time each move gets.
@@ -78,7 +78,7 @@ Moves are parsed strictly: a malformed move, an occupied or off-board cell, or a
 | `--time MS` | Time limit in milliseconds. | none | `move` |
 | `--interval MS` | Milliseconds between progress reports, `MS ≥ 1`. | 100 | `analyse` |
 
-**Every combination of a command's flags is valid.** Flags can be required or limited to a range, but no flag forbids or depends on another. Behaviour that would need that gets its own command instead. Values can still contradict each other, such as a move in `--moves` onto a cell that `--position` already fills, which is an error about the values. A flag given to a command that doesn't take it is a `usage_error`. Flags are spelled in full: `--mov` is not `--moves`. Each flag can be given once; a repeat is a `usage_error`, so `--moves 5,5 --moves 6,6` must be written `--moves 5,5 6,6`.
+**Every combination of a command's flags is valid.** Flags can be required or limited to a range, but no flag forbids or depends on another. Behaviour that would need that gets its own command instead. Values can still contradict each other, such as a move in `--moves` onto a cell that `--position` already fills, which is an error about the values. A flag given to a command that doesn't take it is a `usage_error`. Flags follow the command (`ox-zero move --sims 5`, not `ox-zero --sims 5 move`) and are spelled in full: `--mov` is not `--moves`. Each flag can be given once; a repeat is a `usage_error`, so `--moves 5,5 --moves 6,6` must be written `--moves 5,5 6,6`.
 
 ## Output
 

@@ -91,6 +91,7 @@ def _search(request: Namespace, engine: Engine) -> Answer:
     started = time.monotonic()
     search = engine.start(position, seed)
     simulations = 0
+    # TODO: handle stop signals as docs/design/cli.md#stopping says; due with `analyse` (#11).
     while True:  # at least one simulation, whatever the limits
         search.step()
         simulations += 1
