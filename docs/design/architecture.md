@@ -10,7 +10,6 @@ The engine is a stateless backend. It answers questions about OXOX positions, an
 
 - **Python only.**
 - **PyTorch** for the neural network.
-- **One model per board size.** A model is trained for one `N` and refuses positions of any other size.
 
 ## Programming style
 
@@ -21,7 +20,7 @@ The codebase leans functional, but that's a direction, not a dogma. Prefer pure 
 The engine has three layers, listed from the bottom up. Each is a separate module and uses only the layers before it in the list:
 
 1. **Game:** positions, moves, pattern detection, results. The rules, with no knowledge of any AI and no PyTorch.
-2. **AI:** chooses moves. One interface, interchangeable implementations behind it (a random player, MCTS, AlphaZero), so the CLI doesn't depend on which one runs. An implementation's internals, such as AlphaZero's network and position encoding, are hidden from the CLI. How the CLI selects an implementation, and what `--model` means for one without a model, is still open.
+2. **AI:** chooses moves. One interface, interchangeable implementations behind it (a random player, MCTS, AlphaZero), so the CLI doesn't depend on which one runs. An implementation's internals, such as AlphaZero's network and position encoding, are hidden from the CLI. See [AI interface](#ai-interface).
 3. **CLI:** parses requests, calls the AI and game layers, formats the answers.
 
 Commands that need only the game layer (such as `status`) must not import PyTorch, so they answer in milliseconds.
@@ -31,18 +30,27 @@ Tools around the engine are sibling modules in the same repository:
 - The **match runner** and the **TUI** talk to the engine only through the `ox-zero` command, so they exercise the real build.
 - **Training** uses the game layer and the AlphaZero implementation's internals (network, encoding, search statistics) directly, because self-play needs them and the CLI doesn't expose them.
 
+## AI interface
+
+An engine searches step by step and leaves the loop to the caller:
+
+- **Start** a search on a position with a seed.
+- **Step:** run one more simulation.
+- **Snapshot:** the search's current answer: the best move, the evaluation from the mover's perspective, move probabilities, visit counts, the expected line of play and the simulations run.
+
+The CLI owns the loop: it stops at the `--sims` and `--time` limits or on a signal, prints progress reports every `--interval` and always runs at least one step. Each engine only implements the steps, so the rules for limits, clocks and stopping are written once, and stopping early can't change which simulations run.
+
+**One engine per build.** The CLI is wired to exactly one implementation, with no flag to choose among them. Replacing it with a stronger one is a new release of the engine.
+
 ## Distribution
 
 - **Package:** a Python package defined in `pyproject.toml` that exposes the `ox-zero` command. Development uses [uv](https://docs.astral.sh/uv/), whose lockfile (`uv.lock`) pins every dependency. Users install it with `uv tool install`.
-- **Non-code content:** model weights and other data ship separately from the package, for example as release files, because they are large and change more often than the code. The engine reads weights only from `--model PATH`, so the model is always visible in the request.
 - **Platforms:** macOS and Linux. On Windows, the engine runs under WSL, because stopping a search relies on POSIX signals.
-- **Devices:** CPU, Apple GPU (MPS) and CUDA, chosen with `--device`, which auto-detects by default.
 
 ## Reproducibility
 
-Every request carries everything the answer depends on: the position and moves, the search limits, the seed, the model and the device. Beyond the request, only the software versions matter.
+Every request carries everything the answer depends on: the position and moves, the search limits and the seed. Beyond the request, only the software versions matter.
 
-- **With `--seed`**, the same request gives the same output on the same device and software versions. Without it, the seed is random, and the answer is one valid sample.
+- **With `--seed`**, the same request gives the same output on the same hardware and software versions. Without it, the seed is random, and the answer is one valid sample.
 - **Time-based output is excluded:** a `--time` limit, the progress reports of `analyse` (each shows wherever the search happens to be at that moment), and fields such as time used.
 - **Stopping early keeps it.** The search runs the same sequence of simulations either way, and stopping only picks the point at which to answer, so two runs stopped after the same number of simulations give the same answer.
-- **GPUs:** a seeded search switches PyTorch to deterministic algorithms in warn-only mode (and configures cuBLAS for it on CUDA). Where an operation has no deterministic version, the guarantee doesn't hold.
