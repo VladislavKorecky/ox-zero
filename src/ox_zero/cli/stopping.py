@@ -33,13 +33,21 @@ def stop_signals() -> Iterator[StopRequest]:
     # signals with signal.sigwait in a helper thread would react at once.
     def handle(signum: int, frame: object) -> None:
         stop.requested = True
-        for each in SIGNALS:
-            signal.signal(each, signal.SIG_DFL)
+        _set_defaults()
 
     previous = {signum: signal.signal(signum, handle) for signum in SIGNALS}
+    if stop.requested:  # a signal landed between the installs and the second got `handle`
+        _set_defaults()
     try:
         yield stop
     finally:
         if not stop.requested:
             for signum, handler in previous.items():
-                signal.signal(signum, handler)
+                # None stands for a handler installed outside Python, which can't be restored.
+                signal.signal(signum, signal.SIG_DFL if handler is None else handler)
+
+
+def _set_defaults() -> None:
+    """Hand both stop signals back to the operating system's default: ending the process."""
+    for signum in SIGNALS:
+        signal.signal(signum, signal.SIG_DFL)
