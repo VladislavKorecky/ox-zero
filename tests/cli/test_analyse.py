@@ -244,8 +244,11 @@ def test_second_signal_kills_without_an_answer(first, second) -> None:
     process = spawn(60, "move", "--format", "json")
     wait_for_search(process)
     process.send_signal(first)
-    time.sleep(0.3)  # let the first signal be handled; two pending ones would merge
-    process.send_signal(second)
+    # Two pending signals of one kind merge into one, so keep sending until the second lands.
+    deadline = time.monotonic() + 10
+    while process.poll() is None and time.monotonic() < deadline:
+        time.sleep(0.1)
+        process.send_signal(second)
     out, _ = process.communicate(timeout=10)
     assert process.returncode == -second  # killed by the signal itself
     assert out == ""
@@ -259,3 +262,46 @@ def test_closed_stdout_ends_analyse_quietly() -> None:
     _, err = process.communicate(timeout=10)
     assert process.returncode == 0
     assert "Traceback" not in err
+
+
+# --- Review regressions --------------------------------------------------------------------
+
+
+def test_signal_during_a_report_starts_no_further_simulation(capsys) -> None:
+    class StopWhileReporting:
+        """Each simulation takes 2 ms; the first snapshot, taken for a report, signals."""
+
+        def start(self, position, seed):
+            search = RandomEngine().start(position, seed)
+
+            class Search:
+                signalled = False
+
+                def step(self) -> None:
+                    search.step()
+                    time.sleep(0.002)
+
+                def snapshot(self):
+                    if not self.signalled:
+                        self.signalled = True
+                        os.kill(os.getpid(), signal.SIGINT)
+                    return search.snapshot()
+
+            return Search()
+
+    argv = ("analyse", "--interval", "1", "--verbosity", "2")
+    code, lines = run_json(capsys, *argv, engine=StopWhileReporting())
+    assert code == 0
+    report, final = lines
+    assert final["sims"] == report["sims"]
+
+
+def test_clocks_start_after_the_engine_starts(capsys) -> None:
+    class SlowStart:
+        def start(self, position, seed):
+            time.sleep(0.3)
+            return RandomEngine().start(position, seed)
+
+    argv = ("move", "--time", "50", "--verbosity", "2")
+    _, lines = run_json(capsys, *argv, engine=SlowStart())
+    assert 50 <= lines[0]["time"] < 300

@@ -103,8 +103,8 @@ def _search(request: Namespace, engine: Engine, stop: StopRequest) -> Answer:
         sims_limit, time_limit, interval = None, None, request.interval
     seed = secrets.randbits(64) if request.seed is None else request.seed
 
-    started = time.monotonic()
     search = engine.start(position, seed)
+    started = time.monotonic()  # the clocks count searching, not the engine's startup
     simulations = 0
     next_report = interval
     while True:
@@ -117,6 +117,8 @@ def _search(request: Namespace, engine: Engine, stop: StopRequest) -> Answer:
             report = _answer(search.snapshot(), position, request.verbosity, elapsed_ms, False)
             if not _print(render(report, request.format)):
                 break  # the reader has gone; the final answer goes nowhere, quietly
+            if stop.requested:
+                break  # a signal arrived while reporting; don't start another simulation
             # Reports keep to the interval's grid; ones a slow simulation skipped are dropped.
             next_report = (elapsed_ms // interval + 1) * interval
     return _answer(search.snapshot(), position, request.verbosity, elapsed_ms)
