@@ -36,7 +36,7 @@ GitHub Actions runs the tests on Linux and macOS, plus lint and a format check, 
 
 ## Releases
 
-Releases follow [SemVer](https://semver.org) and are tagged `vMAJOR.MINOR.PATCH` on `main`. The version in `pyproject.toml` matches the latest tag.
+Releases follow [SemVer](https://semver.org). A release is the merge commit on `main` that raises the version in `pyproject.toml`, tagged with that version as `vMAJOR.MINOR.PATCH`.
 
 A release is made only when the shipped engine changes; changes to docs or tooling alone aren't releases.
 

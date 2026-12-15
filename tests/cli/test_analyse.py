@@ -49,6 +49,15 @@ class SelfStoppingEngine:
         return Search()
 
 
+@pytest.fixture(autouse=True)
+def restore_signal_handlers():
+    """A stopped search leaves the default handlers behind; give pytest its own back."""
+    saved = {signum: signal.getsignal(signum) for signum in (signal.SIGINT, signal.SIGTERM)}
+    yield
+    for signum, handler in saved.items():
+        signal.signal(signum, handler)
+
+
 def run(capsys, *argv: str, engine) -> tuple[int, str]:
     code = main(list(argv), engine=engine)
     return code, capsys.readouterr().out
@@ -172,7 +181,7 @@ def test_analyse_help(capsys) -> None:
     assert "--interval" in capsys.readouterr().out
 
 
-def test_signal_handlers_are_restored_after_a_search(capsys) -> None:
+def test_signal_handlers_are_restored_after_an_unstopped_search(capsys) -> None:
     before = signal.getsignal(signal.SIGINT), signal.getsignal(signal.SIGTERM)
     run(capsys, "move", "--sims", "1", engine=RandomEngine())
     assert (signal.getsignal(signal.SIGINT), signal.getsignal(signal.SIGTERM)) == before
@@ -294,6 +303,13 @@ def test_signal_during_a_report_starts_no_further_simulation(capsys) -> None:
     assert code == 0
     report, final = lines
     assert final["sims"] == report["sims"]
+
+
+def test_stopped_search_leaves_the_default_handlers(capsys) -> None:
+    # The process is about to exit; a second signal must still kill it, not raise in Python.
+    run(capsys, "move", "--sims", "100", engine=SelfStoppingEngine(1))
+    assert signal.getsignal(signal.SIGINT) is signal.SIG_DFL
+    assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
 
 
 def test_clocks_start_after_the_engine_starts(capsys) -> None:

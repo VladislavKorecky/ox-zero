@@ -188,7 +188,7 @@ def _position(request: Namespace) -> Position:
     return position
 
 
-def _reached(value: float, limit: int | None) -> bool:
+def _reached(value: float, limit: float | None) -> bool:
     """Whether a search has reached a limit; None means no limit."""
     return limit is not None and value >= limit
 

@@ -1,10 +1,10 @@
 """Stop signals for searches, as specified in docs/design/cli.md#stopping.
 
 The first SIGINT or SIGTERM only asks the search to stop; the search loop checks for it after
-every simulation. A second one kills the process at once with the signal's default behaviour.
+every simulation. It also hands both signals back to the operating system's default, so a
+second one kills the process at once, without waiting for Python to run a handler.
 """
 
-import os
 import signal
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -21,20 +21,25 @@ class StopRequest:
 
 @contextmanager
 def stop_signals() -> Iterator[StopRequest]:
-    """Handle stop signals while the block runs, then restore the previous handlers."""
+    """Handle stop signals while the block runs.
+
+    Afterwards the previous handlers come back, unless a stop was requested: then the process
+    is on its way out and a further signal must still kill it, so the defaults stay.
+    """
     stop = StopRequest()
 
+    # TODO: Python runs this handler only between bytecodes, so a first signal during a long
+    # C call (such as loading network weights) waits for the call to end. Waiting for the
+    # signals with signal.sigwait in a helper thread would react at once.
     def handle(signum: int, frame: object) -> None:
-        if not stop.requested:
-            stop.requested = True
-            return
-        # A second signal: die of it, so the shell reports 130 or 143.
-        signal.signal(signum, signal.SIG_DFL)
-        os.kill(os.getpid(), signum)
+        stop.requested = True
+        for each in SIGNALS:
+            signal.signal(each, signal.SIG_DFL)
 
     previous = {signum: signal.signal(signum, handle) for signum in SIGNALS}
     try:
         yield stop
     finally:
-        for signum, handler in previous.items():
-            signal.signal(signum, handler)
+        if not stop.requested:
+            for signum, handler in previous.items():
+                signal.signal(signum, handler)
