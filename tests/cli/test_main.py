@@ -61,6 +61,10 @@ def test_help_prints_to_stdout(capsys, argv) -> None:
         ["move", "--seed", "x"],
         ["move", "--moves", "5,5", "-x"],  # a token starting with - and no digit is a flag
         ["move", "stray"],
+        ["status", "--moves", "5,5", "--moves", "6,6"],  # every flag at most once
+        ["status", "--position", "_" * 9, "--position", "_" * 9],
+        ["move", "--sims", "5", "--sims", "6"],
+        ["move", "--format", "json", "--format", "json"],
     ],
 )
 def test_usage_errors(capsys, argv) -> None:

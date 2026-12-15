@@ -10,11 +10,25 @@ class UsageError(Exception):
     """An unknown command or bad flags."""
 
 
+class _StoreOnce(argparse.Action):
+    """Stores a flag's value like argparse's default action, but refuses a repeated flag."""
+
+    def __call__(self, parser, namespace, values, option_string=None) -> None:
+        given = namespace.__dict__.setdefault("_given", set())
+        if self.dest in given:
+            parser.error(f"{option_string} given more than once")
+        given.add(self.dest)
+        setattr(namespace, self.dest, values)
+
+
 class _Parser(argparse.ArgumentParser):
-    """Raises UsageError instead of printing to stderr and exiting, and takes no abbreviations."""
+    """Raises UsageError instead of printing to stderr and exiting, takes no abbreviations
+    and refuses repeated flags."""
 
     def __init__(self, **kwargs) -> None:
         super().__init__(allow_abbrev=False, **kwargs)
+        self.register("action", "store", _StoreOnce)
+        self.register("action", None, _StoreOnce)
 
     def error(self, message: str) -> NoReturn:
         raise UsageError(message)
@@ -26,12 +40,12 @@ def read_format(argv: list[str]) -> str:
     Falls back to text when the format is missing or invalid.
     """
     parser = _Parser(add_help=False)
-    parser.add_argument("--format")
+    parser.add_argument("--format", action="append", default=[])  # a repeat is reported later
     try:
         known, _ = parser.parse_known_args(argv)
     except UsageError:
         return "text"
-    return known.format if known.format in FORMATS else "text"
+    return known.format[-1] if known.format and known.format[-1] in FORMATS else "text"
 
 
 def build_parser() -> argparse.ArgumentParser:
