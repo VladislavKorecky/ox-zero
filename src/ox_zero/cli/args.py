@@ -56,19 +56,29 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True, parser_class=_Parser)
 
     move = commands.add_parser("move", help="find a move to play")
+    analyse = commands.add_parser("analyse", help="search until stopped, reporting progress")
     status = commands.add_parser("status", help="side to move, result and legal moves")
 
-    for command in (move, status):
+    for command in (move, analyse, status):
         command.add_argument("--position", help="starting position, cells in flat-index order")
         command.add_argument(
             "--moves", nargs="*", default=[], metavar="M", help="moves played on top of it"
         )
         command.add_argument("--format", choices=FORMATS, default="text", help="output format")
 
-    move.add_argument("--seed", type=int, help="seed for every random choice in the search")
-    move.add_argument("--verbosity", type=int, choices=(0, 1, 2), default=1)
+    for command in (move, analyse):
+        command.add_argument("--seed", type=int, help="seed for every random choice in the search")
+        command.add_argument("--verbosity", type=int, choices=(0, 1, 2), default=1)
+
     move.add_argument("--sims", type=_positive, help="simulation limit")
     move.add_argument("--time", type=_positive, metavar="MS", help="time limit in milliseconds")
+    analyse.add_argument(
+        "--interval",
+        type=_positive,
+        default=100,
+        metavar="MS",
+        help="milliseconds between progress reports",
+    )
     return parser
 
 
