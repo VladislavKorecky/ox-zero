@@ -14,8 +14,6 @@ $ ox-zero move --moves 5,5 5,6
 
 ```
 
-Example layouts in this document are illustrative. The exact fields are settled when the output is implemented.
-
 ## Commands
 
 | Command | Purpose |
@@ -24,11 +22,11 @@ Example layouts in this document are illustrative. The exact fields are settled 
 | `analyse` | Analyse a position: search until stopped, reporting progress. |
 | `status` | Whose turn it is, the result and the legal moves. Pure rules, no search. |
 
-Bare `ox-zero` prints help to stderr and exits with code 2.
+Bare `ox-zero` prints help to stderr and exits with code 2. `--help` (or `-h`), alone or after a command, prints help to stdout and exits with code 0.
 
 ### `move`
 
-Searches the position and answers with the best move, plus more at higher [verbosity](#content). The search stops at a limit:
+Searches the position and answers with the best move, plus more at higher [verbosity](#move-and-analyse). The search stops at a limit:
 
 - `--sims K` stops after `K` simulations, `K ≥ 1`.
 - `--time MS` stops after `MS` milliseconds of searching, `MS ≥ 1`. The limit covers this one call only. The engine knows nothing about a game clock, so a frontend playing timed games decides how much time each move gets.
@@ -65,7 +63,7 @@ ox-zero move --position <start> --moves 5,5 5,6 6,6
 
 `row` and `col` are canonical decimal integers: ASCII digits with no leading zeros (`0`, `5`, `11`), optionally preceded by `-`. Anything else is malformed, including `05`, `+1`, `-0`, spaces and non-ASCII digits. A negative coordinate is well-formed but off the board.
 
-Moves are parsed strictly: a malformed move, an occupied or off-board cell, or a move after the game has ended is an `illegal_move` error naming the move. Skipping a bad move instead would shift whose turn it is for every later move. The list ends at the first token starting with `--`, so a token like `-1,3` counts as an (off-board) move, not a flag.
+Moves are parsed strictly: a malformed move, an occupied or off-board cell, or a move after the game has ended is an `illegal_move` error naming the move. Skipping a bad move instead would shift whose turn it is for every later move. The list ends at the first token that starts with `-` but not with a digit or `.` after it, which is read as a flag: `-1,3` is an off-board move, while `-x` is a `usage_error`.
 
 ### Flags
 
@@ -80,13 +78,40 @@ Moves are parsed strictly: a malformed move, an occupied or off-board cell, or a
 | `--time MS` | Time limit in milliseconds. | none | `move` |
 | `--interval MS` | Milliseconds between progress reports, `MS ≥ 1`. | 100 | `analyse` |
 
-**Every combination of a command's flags is valid.** Flags can be required or limited to a range, but no flag forbids or depends on another. Behaviour that would need that gets its own command instead. Values can still contradict each other, such as a move in `--moves` onto a cell that `--position` already fills, which is an error about the values. A flag given to a command that doesn't take it is a `usage_error`.
+**Every combination of a command's flags is valid.** Flags can be required or limited to a range, but no flag forbids or depends on another. Behaviour that would need that gets its own command instead. Values can still contradict each other, such as a move in `--moves` onto a cell that `--position` already fills, which is an error about the values. A flag given to a command that doesn't take it is a `usage_error`. Flags follow the command (`ox-zero move --sims 5`, not `ox-zero --sims 5 move`) and are spelled in full: `--mov` is not `--moves`. Each flag can be given once; a repeat is a `usage_error`, so `--moves 5,5 --moves 6,6` must be written `--moves 5,5 6,6`.
 
 ## Output
 
 ### Formats
 
-**Text** is for people. An answer is a block that starts with `=` (success) or `?` (error) and ends with a blank line; `analyse` also prints [progress reports](#progress-reports) as blocks starting with `~`, and `move` prints none. Blocks never contain blank lines, so the blank line always marks the end.
+**The format changes the messenger, never the message.** Text and JSON carry the same fields in the same order for every command and verbosity; only the notation differs. A text block's first line is the first field's value, and in JSON every field is a key. Two things fall outside the formats: help, which is documentation rather than an answer and is always text, and the error for an invalid `--format`, which has no format to use and comes as text.
+
+**Text** is for people. An answer is a block that starts with `=` (success) or `?` (error) and ends with a blank line; `analyse` also prints [progress reports](#progress-reports) as blocks starting with `~`, and `move` prints none. Blocks never contain blank lines, so the blank line always marks the end. The first line holds the main answer and every further line is one field, indented by two spaces: its name, a space and its value.
+
+**JSON** is for programs: one JSON object per line (JSON Lines), with `"final": true` on the answer.
+
+| Value | Text | JSON |
+|---|---|---|
+| Move | `6,6` | `[6, 6]` |
+| List of moves | `6,6 5,7`, or `none` if empty | `[[6, 6], [5, 7]]` |
+| Evaluation | signed, two decimals: `+0.18`, `-1.00` | number: `0.18`, `-1.0` |
+| Probability | three decimals: `0.412` | number |
+| No value | `none` | `null` |
+| Status | `ongoing`, `x_wins`, `o_wins` or `draw` | the same string |
+
+Text rounds numbers for reading; JSON carries them unrounded.
+
+### `move` and `analyse`
+
+| Verbosity | Field | Text | JSON key |
+|---|---|---|---|
+| 0 | Best move | first line | `best` |
+| 1 | Evaluation | `eval` | `eval` |
+| 1 | Game status | `status` | `status` |
+| 2 | Expected line of play | `line` | `line` |
+| 2 | Simulations run | `sims` | `sims` |
+| 2 | Milliseconds of searching | `time` | `time` |
+| 2 | Every legal move with its probability and visit count, most visited first, ties in flat-index order | one `move` line each: `move 6,6 prob 0.412 visits 328` | `moves`: `[{"move": [6, 6], "prob": 0.412, "visits": 328}, …]` |
 
 ```
 = 6,6
@@ -95,23 +120,38 @@ Moves are parsed strictly: a malformed move, an occupied or off-board cell, or a
 
 ```
 
-**JSON** is for programs: one JSON object per line (JSON Lines), with `"final": true` on the answer.
-
 ```
-{"final": true, "best": [6,6], "eval": 0.18, "status": "ongoing"}
+{"final": true, "best": [6, 6], "eval": 0.18, "status": "ongoing"}
 ```
-
-### Content
-
-| Verbosity | Reports |
-|---|---|
-| 0 | The best move. |
-| 1 | Also the evaluation and the game status. |
-| 2 | Also move probabilities, visit counts, the expected line of play, simulations run and time used. |
 
 The **evaluation** is the expected score in `−1 … +1` from X's perspective, whoever is to move: positive is good for X, negative for O (see [scoring](../game-model.md#scoring)). The engine evaluates from the mover's perspective internally and converts once, so frontends never flip signs.
 
-For a **finished game**, `move` and `analyse` answer at once, without searching or progress reports: the result and, from verbosity 1, its exact evaluation (`+1`, `−1` or `0`). There is no move.
+For a **finished game**, `move` and `analyse` answer at once, without searching or progress reports. The result is the answer: there is no move, so the status comes first and is reported at every verbosity and, from verbosity 1, the evaluation is exact (`+1`, `−1` or `0`). Search fields are left out.
+
+```
+= x_wins
+  eval +1.00
+
+```
+
+```
+{"final": true, "status": "x_wins", "eval": 1.0}
+```
+
+### `status`
+
+`status` takes no verbosity and always reports everything: the game status on the first line, then `to_move` (`x`, `o`, or none once the game has ended) and `legal`, every legal move in flat-index order.
+
+```
+= ongoing
+  to_move o
+  legal 0,0 0,1 0,2 …
+
+```
+
+```
+{"final": true, "status": "ongoing", "to_move": "o", "legal": [[0, 0], [0, 1], [0, 2], …]}
+```
 
 ### Progress reports
 
@@ -133,7 +173,7 @@ In JSON, progress reports are objects with `"final": false`. An error during the
 
 ## Errors
 
-On failure, the engine prints the error as its answer, on stdout like every answer, and exits with a non-zero code. In text it is a `?` block; in JSON, `{"error": {"code": "...", "message": "..."}, "final": true}`. The `code` string is stable, so frontends can react to it. The engine reads `--format` first, so even usage errors come in the chosen format; an invalid `--format` gets a text error.
+On failure, the engine prints the error as its answer, on stdout like every answer, and exits with a non-zero code. In text it is a one-line `?` block, `? illegal_move: cell 5,5 is occupied`; in JSON, `{"final": true, "error": {"code": "illegal_move", "message": "cell 5,5 is occupied"}}`. The `code` string is stable, so frontends can react to it. The engine reads `--format` first, so even usage errors come in the chosen format; an invalid `--format` gets a text error.
 
 | Exit code | `code` | Meaning |
 |---|---|---|

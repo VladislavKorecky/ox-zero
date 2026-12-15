@@ -237,3 +237,9 @@ def test_filling_the_board_without_a_pattern_is_a_draw() -> None:
     before = parse_position("XXX/X_O/OOO")
     assert before.result is Result.ONGOING
     assert play(before, from_row_col(1, 1, 3)).result is Result.DRAW
+
+
+def test_off_board_move_after_the_end_is_reported_as_off_board() -> None:
+    finished = parse_position("XOX/O__/___")
+    with pytest.raises(IllegalMoveError, match="off the 3×3 board"):
+        play(finished, 9)

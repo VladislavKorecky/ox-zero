@@ -11,6 +11,9 @@ authors = [
 requires-python = ">=3.15"
 dependencies = []
 
+[project.scripts]
+ox-zero = "ox_zero.cli:main"
+
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
