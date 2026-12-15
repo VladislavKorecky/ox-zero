@@ -38,9 +38,13 @@ type Value = str | int | None | Move | Eval | tuple[Move, ...] | tuple[MoveStats
 
 @dataclass(frozen=True)
 class Answer:
-    """A successful final answer. The first field is the main answer."""
+    """A successful answer. The first field is the main answer.
+
+    An answer that isn't final is a progress report of `analyse` (cli.md#progress-reports).
+    """
 
     fields: tuple[tuple[str, Value], ...]
+    final: bool = True
 
 
 @dataclass(frozen=True)
@@ -59,14 +63,14 @@ def render(answer: Answer | Error, output_format: str) -> str:
 
 
 def _text(answer: Answer | Error) -> str:
-    """The answer as a text block for people: `= …` or `? …`, closed by a blank line."""
+    """The answer as a text block for people: `= …`, `~ …` or `? …`, closed by a blank line."""
     if isinstance(answer, Error):
         # Messages can echo arguments, which may hold line breaks; a block has none.
         message = " ".join(answer.message.splitlines())
         return f"? {answer.code}: {message}\n\n"
 
     (_, head), *rest = answer.fields
-    lines = [f"= {_text_value(head)}"]
+    lines = [f"{'=' if answer.final else '~'} {_text_value(head)}"]
     for name, value in rest:
         if name == "moves":
             # One line per move rather than one long field.
@@ -93,13 +97,13 @@ def _text_value(value: Value | MoveStats) -> str:
 
 
 def _json(answer: Answer | Error) -> str:
-    """The answer as one JSON line for programs, marked as the final one."""
+    """The answer as one JSON line for programs, marked as final or as a progress report."""
     if isinstance(answer, Error):
         error = {"code": answer.code, "message": answer.message}
         return json.dumps({"final": True, "error": error}) + "\n"
 
     fields = {name: _json_value(value) for name, value in answer.fields}
-    return json.dumps({"final": True} | fields) + "\n"
+    return json.dumps({"final": answer.final} | fields) + "\n"
 
 
 def _json_value(value: Value | MoveStats) -> object:

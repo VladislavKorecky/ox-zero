@@ -202,6 +202,8 @@ The details below matter mainly for implementing the engine or writing a fronten
 `move` and `analyse` handle stop signals from the moment they start:
 
 - The first SIGINT (Ctrl-C) or SIGTERM ends the search early. The engine finishes the current simulation, prints the final answer with the best move so far and exits with code 0.
-- A second signal kills the process without an answer: the engine re-raises the signal with its default handler, so shells report exit code 130 (SIGINT) or 143 (SIGTERM). It is the way out of a slow startup or a stuck search.
+- A second signal kills the process without an answer: the first one has handed both signals back to their default handlers, so the operating system ends the process at once and shells report exit code 130 (SIGINT) or 143 (SIGTERM). It is the way out of a slow startup or a stuck search.
+
+A signal the engine was started with ignored, as shells start background jobs with SIGINT, stays ignored, so a Ctrl-C meant for the foreground job leaves a background search alone.
 
 `status` answers in milliseconds and keeps the default signal behaviour.

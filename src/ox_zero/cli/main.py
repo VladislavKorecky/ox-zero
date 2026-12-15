@@ -6,10 +6,12 @@ import sys
 import time
 import traceback
 from argparse import Namespace
+from contextlib import ExitStack
 
 from ox_zero.ai import Engine, RandomEngine, Snapshot
 from ox_zero.cli.answers import Answer, Error, Eval, Move, MoveStats, render
 from ox_zero.cli.args import UsageError, build_parser, parse, read_format
+from ox_zero.cli.stopping import StopRequest, stop_signals
 from ox_zero.game import (
     IllegalMoveError,
     InvalidPositionError,
@@ -46,26 +48,31 @@ def main(argv: list[str] | None = None, engine: Engine = ENGINE) -> int:
         build_parser().print_help(sys.stderr)
         return 2
     output_format = read_format(argv)
-    try:
-        request = parse(argv)
-        answer = _COMMANDS[request.command](request, engine)
-    except SystemExit as exit_:  # argparse has printed help
-        return _write("", exit_.code if isinstance(exit_.code, int) else 0)
-    except BrokenPipeError:  # the reader left while argparse printed help
-        _silence_stdout()
-        return 0
-    except tuple(_ERRORS) as error:
-        code, exit_code = next(
-            mapped for kind, mapped in _ERRORS.items() if isinstance(error, kind)
-        )
-        return _write(render(Error(code, str(error)), output_format), exit_code)
-    except Exception as error:
-        traceback.print_exc()
-        return _write(render(Error("internal_error", repr(error)), output_format), 1)
-    return _write(render(answer, output_format), 0)
+    # Searches keep handling stop signals until their answer is written (cli.md#stopping).
+    with ExitStack() as signal_handling:
+        try:
+            request = parse(argv)
+            stop = StopRequest()
+            if request.command in _SEARCHES:
+                stop = signal_handling.enter_context(stop_signals())
+            answer = _COMMANDS[request.command](request, engine, stop)
+        except SystemExit as exit_:  # argparse has printed help
+            return _write("", exit_.code if isinstance(exit_.code, int) else 0)
+        except BrokenPipeError:  # the reader left while argparse printed help
+            _silence_stdout()
+            return 0
+        except tuple(_ERRORS) as error:
+            code, exit_code = next(
+                mapped for kind, mapped in _ERRORS.items() if isinstance(error, kind)
+            )
+            return _write(render(Error(code, str(error)), output_format), exit_code)
+        except Exception as error:
+            traceback.print_exc()
+            return _write(render(Error("internal_error", repr(error)), output_format), 1)
+        return _write(render(answer, output_format), 0)
 
 
-def _status(request: Namespace, engine: Engine) -> Answer:
+def _status(request: Namespace, engine: Engine, stop: StopRequest) -> Answer:
     """Answer `status`: the game status, the side to move and the legal moves. No search."""
     position = _position(request)
     mover = to_move(position)
@@ -78,33 +85,70 @@ def _status(request: Namespace, engine: Engine) -> Answer:
     )
 
 
-def _search(request: Namespace, engine: Engine) -> Answer:
-    """Answer `move`: search within the limits and report the fields its verbosity asks for."""
+def _search(request: Namespace, engine: Engine, stop: StopRequest) -> Answer:
+    """Answer `move` or `analyse`: search, then report what the verbosity asks for.
+
+    `move` stops at its limits, `analyse` prints a progress report every interval, and both
+    stop at a stop signal. Every search completes at least one simulation.
+    """
     position = _position(request)
     if position.result is not Result.ONGOING:
         return _finished(position, request.verbosity)
 
-    snapshot, elapsed_ms = _run(engine, position, request)
+    if request.command == "move":
+        no_limit = request.sims is None and request.time is None
+        sims_limit, time_limit = (DEFAULT_SIMS if no_limit else request.sims), request.time
+        interval = None
+    else:
+        sims_limit, time_limit, interval = None, None, request.interval
+    seed = secrets.randbits(64) if request.seed is None else request.seed
+
+    search = engine.start(position, seed)
+    started = time.monotonic()  # the clocks count searching, not the engine's startup
+    simulations = 0
+    next_report = interval
+    while True:
+        search.step()
+        simulations += 1
+        elapsed_ms = (time.monotonic() - started) * 1000
+        if stop.requested or _reached(simulations, sims_limit) or _reached(elapsed_ms, time_limit):
+            break
+        if _reached(elapsed_ms, next_report):
+            report = _answer(search.snapshot(), position, request.verbosity, elapsed_ms, False)
+            if not _print(render(report, request.format)):
+                break  # the reader has gone; the final answer goes nowhere, quietly
+            if stop.requested:
+                break  # a signal arrived while reporting; don't start another simulation
+            # Reports keep to the interval's grid; ones a slow simulation skipped are dropped.
+            next_report = (elapsed_ms // interval + 1) * interval
+    return _answer(search.snapshot(), position, request.verbosity, elapsed_ms)
+
+
+_COMMANDS = {"move": _search, "analyse": _search, "status": _status}
+_SEARCHES = ("move", "analyse")
+
+
+def _answer(
+    snapshot: Snapshot, position: Position, verbosity: int, elapsed_ms: float, final: bool = True
+) -> Answer:
+    """A search's answer or progress report: the fields its verbosity asks for."""
     n = position.n
     fields = [("best", _move(snapshot.best, n))]
-    if request.verbosity < 1:
-        return Answer(tuple(fields))
+    if verbosity < 1:
+        return Answer(tuple(fields), final)
 
     # The engine evaluates for the side to move; X and O are +1 and −1. Adding 0.0 turns
     # the −0.0 that negating an even evaluation gives into 0.0, which JSON shows too.
     fields.append(("eval", Eval(snapshot.value * to_move(position) + 0.0)))
     fields.append(("status", position.result.value))
-    if request.verbosity < 2:
-        return Answer(tuple(fields))
+    if verbosity < 2:
+        return Answer(tuple(fields), final)
 
     fields.append(("line", tuple(_move(move, n) for move in snapshot.line)))
     fields.append(("sims", snapshot.simulations))
     fields.append(("time", int(elapsed_ms)))
     fields.append(("moves", _move_stats(snapshot, position)))
-    return Answer(tuple(fields))
-
-
-_COMMANDS = {"move": _search, "status": _status}
+    return Answer(tuple(fields), final)
 
 
 def _finished(position: Position, verbosity: int) -> Answer:
@@ -113,27 +157,6 @@ def _finished(position: Position, verbosity: int) -> Answer:
     if verbosity >= 1:
         fields.append(("eval", Eval(_RESULT_VALUES[position.result])))
     return Answer(tuple(fields))
-
-
-def _run(engine: Engine, position: Position, request: Namespace) -> tuple[Snapshot, float]:
-    """Search until a limit is reached, but at least one simulation.
-
-    Returns the final snapshot and the milliseconds spent searching.
-    """
-    no_limit = request.sims is None and request.time is None
-    sims_limit = DEFAULT_SIMS if no_limit else request.sims
-    seed = secrets.randbits(64) if request.seed is None else request.seed
-
-    started = time.monotonic()
-    search = engine.start(position, seed)
-    simulations = 0
-    # TODO: handle stop signals as docs/design/cli.md#stopping says; due with `analyse` (#11).
-    while True:
-        search.step()
-        simulations += 1
-        elapsed_ms = (time.monotonic() - started) * 1000
-        if _reached(simulations, sims_limit) or _reached(elapsed_ms, request.time):
-            return search.snapshot(), elapsed_ms
 
 
 def _move_stats(snapshot: Snapshot, position: Position) -> tuple[MoveStats, ...]:
@@ -165,7 +188,7 @@ def _position(request: Namespace) -> Position:
     return position
 
 
-def _reached(value: float, limit: int | None) -> bool:
+def _reached(value: float, limit: float | None) -> bool:
     """Whether a search has reached a limit; None means no limit."""
     return limit is not None and value >= limit
 
@@ -177,12 +200,19 @@ def _move(move: int, n: int) -> Move:
 
 def _write(text: str, exit_code: int) -> int:
     """Print the answer and pass the exit code through; if the reader has gone, stay quiet."""
+    _print(text)
+    return exit_code
+
+
+def _print(text: str) -> bool:
+    """Print and flush. If the reader has gone, silence stdout and return False."""
     try:
         sys.stdout.write(text)
         sys.stdout.flush()
     except BrokenPipeError:
         _silence_stdout()
-    return exit_code
+        return False
+    return True
 
 
 def _silence_stdout() -> None:

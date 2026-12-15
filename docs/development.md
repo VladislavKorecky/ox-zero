@@ -33,3 +33,15 @@ uv run ruff format         # format in place
 ## CI
 
 GitHub Actions runs the tests on Linux and macOS, plus lint and a format check, for every pull request and every push to `main`. It installs with `uv sync --locked`, so it fails when `uv.lock` is out of date with `pyproject.toml`; `uv lock` fixes that.
+
+## Releases
+
+Releases follow [SemVer](https://semver.org). A release is the merge commit on `main` that raises the version in `pyproject.toml`, tagged with that version as `vMAJOR.MINOR.PATCH`.
+
+A release is made only when the shipped engine changes; changes to docs or tooling alone aren't releases.
+
+- **Major:** a breaking change to the [CLI](design/cli.md) protocol: its flags, output fields or error codes.
+- **Minor:** a compatible addition or improvement, including a stronger algorithm behind the same interface.
+- **Patch:** a bug fix.
+
+While the major version is 0, the protocol is unstable and any release may break it. `1.0.0` declares it stable.
