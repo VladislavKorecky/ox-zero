@@ -20,7 +20,11 @@ class MctsEngine:
 @dataclass
 class _Node:
     """A position in the tree. total sums simulation values from the perspective of `mover`,
-    the player whose move led here, so a parent picks among children by their own totals."""
+    the player whose move led here, so a parent picks among children by their own totals.
+
+    TODO: every node keeps its full position and untried list, so a long analysis fills memory
+    fast; store only the move and replay positions down the path if memory becomes the limit.
+    """
 
     position: Position
     mover: Mark
