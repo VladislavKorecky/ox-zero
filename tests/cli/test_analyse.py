@@ -11,10 +11,11 @@ import signal
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import pytest
+from random_engine import RandomEngine
 
-from ox_zero.ai import RandomEngine
 from ox_zero.cli import main
 
 WON_BY_O = "XOX/O__/___"  # O moved last and the board has a pattern.
@@ -193,7 +194,8 @@ def test_signal_handlers_are_restored_after_an_unstopped_search(capsys) -> None:
 # DELAY seconds, so a test knows the search is running and can signal it mid-simulation.
 SCRIPT = """
 import sys, time
-from ox_zero.ai import RandomEngine
+sys.path.insert(0, TESTS_DIR)
+from random_engine import RandomEngine
 from ox_zero.cli import main
 
 DELAY = float(sys.argv.pop(1))
@@ -214,7 +216,7 @@ class Engine:
         return Search(RandomEngine().start(position, seed))
 
 sys.exit(main(engine=Engine()))
-"""
+""".replace("TESTS_DIR", repr(str(Path(__file__).parents[1])))
 
 
 def spawn(delay: float, *argv: str) -> subprocess.Popen:

@@ -8,7 +8,7 @@ import traceback
 from argparse import Namespace
 from contextlib import ExitStack
 
-from ox_zero.ai import Engine, RandomEngine, Snapshot
+from ox_zero.ai import Engine, MctsEngine, Snapshot
 from ox_zero.cli.answers import Answer, Error, Eval, Move, MoveStats, render
 from ox_zero.cli.args import UsageError, build_parser, parse, read_format
 from ox_zero.cli.stopping import StopRequest, stop_signals
@@ -30,7 +30,7 @@ DEFAULT_SIZE = 12
 DEFAULT_SIMS = 800
 
 # One engine per build (docs/design/architecture.md#ai-interface).
-ENGINE: Engine = RandomEngine()
+ENGINE: Engine = MctsEngine()
 
 _ERRORS: dict[type[Exception], tuple[str, int]] = {
     UsageError: ("usage_error", 2),
