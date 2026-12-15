@@ -63,7 +63,7 @@ ox-zero move --position <start> --moves 5,5 5,6 6,6
 
 `row` and `col` are canonical decimal integers: ASCII digits with no leading zeros (`0`, `5`, `11`), optionally preceded by `-`. Anything else is malformed, including `05`, `+1`, `-0`, spaces and non-ASCII digits. A negative coordinate is well-formed but off the board.
 
-Moves are parsed strictly: a malformed move, an occupied or off-board cell, or a move after the game has ended is an `illegal_move` error naming the move. Skipping a bad move instead would shift whose turn it is for every later move. The list ends at the first token starting with `-`, which is read as a flag: `-1,3` is a `usage_error`, while `1,-3` is an off-board move.
+Moves are parsed strictly: a malformed move, an occupied or off-board cell, or a move after the game has ended is an `illegal_move` error naming the move. Skipping a bad move instead would shift whose turn it is for every later move. The list ends at the first token that starts with `-` but not with a digit or `.` after it, which is read as a flag: `-1,3` is an off-board move, while `-x` is a `usage_error`.
 
 ### Flags
 
