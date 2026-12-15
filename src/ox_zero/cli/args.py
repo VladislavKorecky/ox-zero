@@ -1,0 +1,69 @@
+"""Reading a request from the command line, as specified in docs/design/cli.md#inputs."""
+
+import argparse
+from typing import NoReturn
+
+FORMATS = ("text", "json")
+
+
+class UsageError(Exception):
+    """An unknown command or bad flags."""
+
+
+class _Parser(argparse.ArgumentParser):
+    """Raises UsageError instead of printing to stderr and exiting, and takes no abbreviations."""
+
+    def __init__(self, **kwargs) -> None:
+        super().__init__(allow_abbrev=False, **kwargs)
+
+    def error(self, message: str) -> NoReturn:
+        raise UsageError(message)
+
+
+def read_format(argv: list[str]) -> str:
+    """The requested output format, read before anything else so usage errors can use it.
+
+    Falls back to text when the format is missing or invalid.
+    """
+    parser = _Parser(add_help=False)
+    parser.add_argument("--format")
+    try:
+        known, _ = parser.parse_known_args(argv)
+    except UsageError:
+        return "text"
+    return known.format if known.format in FORMATS else "text"
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = _Parser(
+        prog="ox-zero", description="Answers questions about OXOX positions, one call at a time."
+    )
+    commands = parser.add_subparsers(dest="command", required=True, parser_class=_Parser)
+
+    move = commands.add_parser("move", help="find a move to play")
+    status = commands.add_parser("status", help="side to move, result and legal moves")
+
+    for command in (move, status):
+        command.add_argument("--position", help="starting position, cells in flat-index order")
+        command.add_argument(
+            "--moves", nargs="*", default=[], metavar="M", help="moves played on top of it"
+        )
+        command.add_argument("--format", choices=FORMATS, default="text", help="output format")
+
+    move.add_argument("--seed", type=int, help="seed for every random choice in the search")
+    move.add_argument("--verbosity", type=int, choices=(0, 1, 2), default=1)
+    move.add_argument("--sims", type=_positive, help="simulation limit")
+    move.add_argument("--time", type=_positive, metavar="MS", help="time limit in milliseconds")
+    return parser
+
+
+def parse(argv: list[str]) -> argparse.Namespace:
+    """The parsed request. Raises UsageError, or SystemExit(0) after printing help."""
+    return build_parser().parse_args(argv)
+
+
+def _positive(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, got {value}")
+    return value
