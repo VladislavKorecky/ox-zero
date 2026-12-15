@@ -6,12 +6,10 @@ import random
 from dataclasses import dataclass, field
 
 from ox_zero.ai.engine import Snapshot
-from ox_zero.game import Mark, Position, Result, legal_moves, play, to_move
+from ox_zero.game import SCORE_FOR_X, Mark, Position, Result, legal_moves, play, to_move
 
 # TODO: the textbook UCB1 constant, untuned; tune it with the match runner.
 EXPLORATION = math.sqrt(2)
-
-_RESULT_VALUES = {Result.X_WINS: 1.0, Result.O_WINS: -1.0, Result.DRAW: 0.0}
 
 
 class MctsEngine:
@@ -93,7 +91,7 @@ class MctsSearch:
         # board for the rollout if profiling shows it matters.
         while position.result is Result.ONGOING:
             position = play(position, self._rng.choice(legal_moves(position)))
-        return _RESULT_VALUES[position.result]
+        return SCORE_FOR_X[position.result]
 
 
 def _uct(child: _Node, parent_visits: int) -> float:
