@@ -296,3 +296,35 @@ def test_engine_bug_is_an_internal_error(capsys) -> None:
     code, out = run(capsys, "move", "--format", "json", engine=BrokenEngine())
     assert code == 1
     assert json.loads(out)["error"]["code"] == "internal_error"
+
+
+# --- Review regressions --------------------------------------------------------------------
+
+
+def test_text_error_never_contains_a_blank_line(capsys) -> None:
+    code, out = run(capsys, "move", "stray\n\nx")
+    assert code == 2
+    assert out.endswith("\n\n")
+    assert out.count("\n") == 2
+
+
+def test_near_even_evaluation_is_not_negative_zero() -> None:
+    from ox_zero.cli.answers import Answer, Eval, render
+
+    assert render(Answer((("eval", Eval(-0.004)),)), "text") == "= +0.00\n\n"
+
+
+def test_subclassed_errors_keep_their_code(capsys, monkeypatch) -> None:
+    import sys
+
+    cli_main = sys.modules["ox_zero.cli.main"]  # the package exports main the function
+    from ox_zero.game import InvalidPositionError
+
+    class TooSmallError(InvalidPositionError):
+        pass
+
+    def raise_too_small(text):
+        raise TooSmallError("too small")
+
+    monkeypatch.setattr(cli_main, "parse_position", raise_too_small)
+    assert error_code(capsys, "status", "--position", "X") == (3, "invalid_position")

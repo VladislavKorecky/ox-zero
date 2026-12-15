@@ -52,7 +52,9 @@ def render(answer: Answer | Error, output_format: str) -> str:
 
 def _text(answer: Answer | Error) -> str:
     if isinstance(answer, Error):
-        return f"? {answer.code}: {answer.message}\n\n"
+        # Messages can echo arguments, which may hold line breaks; a block has none.
+        message = " ".join(answer.message.splitlines())
+        return f"? {answer.code}: {message}\n\n"
     (_, head), *rest = answer.fields
     lines = [f"= {_text_value(head)}"]
     for name, value in rest:
@@ -70,7 +72,8 @@ def _text_value(value: Value | MoveStats) -> str:
         case Move(row, col):
             return f"{row},{col}"
         case Eval(number):
-            return f"{number:+.2f}"
+            # Adding 0.0 turns the −0.0 that rounding a slightly negative number gives into 0.0.
+            return f"{round(number, 2) + 0.0:+.2f}"
         case MoveStats(move, prob, visits):
             return f"{_text_value(move)} prob {prob:.3f} visits {visits}"
         case tuple():

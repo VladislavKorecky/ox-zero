@@ -50,9 +50,14 @@ def main(argv: list[str] | None = None, engine: Engine = ENGINE) -> int:
         request = parse(argv)
         answer = _COMMANDS[request.command](request, engine)
     except SystemExit as exit_:  # argparse has printed help
-        return exit_.code if isinstance(exit_.code, int) else 0
+        return _write("", exit_.code if isinstance(exit_.code, int) else 0)
+    except BrokenPipeError:  # the reader left while argparse printed help
+        _silence_stdout()
+        return 0
     except tuple(_ERRORS) as error:
-        code, exit_code = _ERRORS[type(error)]
+        code, exit_code = next(
+            mapped for kind, mapped in _ERRORS.items() if isinstance(error, kind)
+        )
         return _write(render(Error(code, str(error)), output_format), exit_code)
     except Exception as error:
         traceback.print_exc()
@@ -98,7 +103,7 @@ def _search(request: Namespace, engine: Engine) -> Answer:
     fields = [("best", _move(snapshot.best, n))]
     if request.verbosity >= 1:
         # The engine evaluates for the side to move; X and O are +1 and −1. Adding 0.0 turns
-        # the −0.0 that negating an even evaluation gives into 0.0.
+        # the −0.0 that negating an even evaluation gives into 0.0, which JSON shows too.
         fields.append(("eval", Eval(snapshot.value * to_move(position) + 0.0)))
         fields.append(("status", position.result.value))
     if request.verbosity >= 2:
@@ -153,6 +158,10 @@ def _write(text: str, exit_code: int) -> int:
         sys.stdout.write(text)
         sys.stdout.flush()
     except BrokenPipeError:
-        # Point stdout at devnull so the interpreter's own flush at exit doesn't fail too.
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        _silence_stdout()
     return exit_code
+
+
+def _silence_stdout() -> None:
+    """Point stdout at devnull so the interpreter's own flush at exit doesn't fail too."""
+    os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
