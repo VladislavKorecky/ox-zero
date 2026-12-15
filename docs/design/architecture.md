@@ -20,7 +20,7 @@ The codebase leans functional, but that's a direction, not a dogma. Prefer pure 
 The engine has three layers, listed from the bottom up. Each is a separate module and uses only the layers before it in the list:
 
 1. **Game:** positions, moves, pattern detection, results. The rules, with no knowledge of any AI and no PyTorch.
-2. **AI:** chooses moves. One interface, interchangeable implementations behind it (pure MCTS now, AlphaZero later), so the CLI doesn't depend on which one runs. An implementation's internals, such as AlphaZero's network and position encoding, are hidden from the CLI. See [AI interface](#ai-interface).
+2. **AI:** chooses moves. One interface, interchangeable implementations behind it (currently pure MCTS), so the CLI doesn't depend on which one runs. An implementation's internals, such as AlphaZero's network and position encoding, are hidden from the CLI. See [AI interface](#ai-interface).
 3. **CLI:** parses requests, calls the AI and game layers, formats the answers.
 
 Commands that need only the game layer (such as `status`) must not import PyTorch, so they answer in milliseconds.
@@ -44,7 +44,7 @@ The CLI owns the loop: it stops at the `--sims` and `--time` limits or on a sign
 
 ## MCTS engine
 
-The shipped engine is pure Monte Carlo tree search, with no neural network. It is a baseline and a stepping stone towards AlphaZero, so it is kept as simple as possible. Each simulation:
+The shipped engine is pure Monte Carlo tree search, with no neural network. It is a baseline, kept as simple as possible. Each simulation:
 
 1. **Selects** a path from the root, at each node taking the child with the highest UCT score, `Q + c·√(ln N_parent / N_child)`. `Q` is the child's mean value in `−1 … +1` for the player who moved into it, and `c = √2`.
 2. **Expands** one untried move of the node it reaches. Untried moves are tried in a random order drawn from the seed.
