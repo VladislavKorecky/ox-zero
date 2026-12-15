@@ -321,3 +321,23 @@ def test_clocks_start_after_the_engine_starts(capsys) -> None:
     argv = ("move", "--time", "50", "--verbosity", "2")
     _, lines = run_json(capsys, *argv, engine=SlowStart())
     assert 50 <= lines[0]["time"] < 300
+
+
+def test_inherited_ignore_is_respected() -> None:
+    # Shells start background jobs with SIGINT ignored, so a Ctrl-C meant for the foreground
+    # job reaches them harmlessly; the search must keep ignoring it.
+    process = subprocess.Popen(
+        [sys.executable, "-c", SCRIPT, "0.01", "analyse", "--interval", "5"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_IGN),
+    )
+    wait_for_search(process)
+    process.send_signal(signal.SIGINT)
+    time.sleep(0.3)
+    assert process.poll() is None  # still searching
+    process.send_signal(signal.SIGTERM)  # the other stop signal still works
+    out, _ = process.communicate(timeout=10)
+    assert process.returncode == 0
+    assert blocks(out)[-1].startswith("= ")

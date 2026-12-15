@@ -23,21 +23,25 @@ class StopRequest:
 def stop_signals() -> Iterator[StopRequest]:
     """Handle stop signals while the block runs.
 
+    A signal the parent process set to be ignored stays ignored, as shells do for background
+    jobs so that a Ctrl-C meant for the foreground job leaves them alone.
+
     Afterwards the previous handlers come back, unless a stop was requested: then the process
     is on its way out and a further signal must still kill it, so the defaults stay.
     """
     stop = StopRequest()
+    handled = tuple(s for s in SIGNALS if signal.getsignal(s) is not signal.SIG_IGN)
 
     # TODO: Python runs this handler only between bytecodes, so a first signal during a long
     # C call (such as loading network weights) waits for the call to end. Waiting for the
     # signals with signal.sigwait in a helper thread would react at once.
     def handle(signum: int, frame: object) -> None:
         stop.requested = True
-        _set_defaults()
+        _set_defaults(handled)
 
-    previous = {signum: signal.signal(signum, handle) for signum in SIGNALS}
+    previous = {signum: signal.signal(signum, handle) for signum in handled}
     if stop.requested:  # a signal landed between the installs and the second got `handle`
-        _set_defaults()
+        _set_defaults(handled)
     try:
         yield stop
     finally:
@@ -47,7 +51,7 @@ def stop_signals() -> Iterator[StopRequest]:
                 signal.signal(signum, signal.SIG_DFL if handler is None else handler)
 
 
-def _set_defaults() -> None:
-    """Hand both stop signals back to the operating system's default: ending the process."""
-    for signum in SIGNALS:
+def _set_defaults(signals: tuple[int, ...]) -> None:
+    """Hand the signals back to the operating system's default: ending the process."""
+    for signum in signals:
         signal.signal(signum, signal.SIG_DFL)
