@@ -59,7 +59,12 @@ def answering(line: str) -> EngineClient:
     [
         '{"final": true, "status": "ongoing"}',  # fields missing
         '{"final": true, "status": "ongoing", "to_move": "x", "legal": 5}',  # wrong type
-        '{"final": true, "error": "oops"}',  # error without code and message
+        '{"final": true, "error": "oops"}',  # error that isn't an object
+        '{"final": true, "error": {}}',  # error without code and message
+        '{"final": true, "status": "ongoing", "to_move": 1, "legal": []}',
+        '{"final": true, "status": "ongoing", "to_move": "x", "legal": [[5.9, 5]]}',
+        '{"final": true, "status": "ongoing", "to_move": "x", "legal": [[5, 5, 5]]}',
+        '{"final": true, "status": "ongoing", "to_move": "x", "legal": {"12": 1}}',
     ],
 )
 def test_an_answer_of_the_wrong_shape_is_an_engine_error(line: str) -> None:

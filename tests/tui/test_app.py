@@ -143,6 +143,21 @@ def test_clicking_a_move_in_the_list_jumps_there() -> None:
     run(test)
 
 
+def test_stepping_past_either_end_asks_the_engine_nothing(tmp_path) -> None:
+    log = tmp_path / "requests"
+    engine = ["sh", "-c", f'echo request >> {log}; exec ox-zero "$@"', "counting-engine"]
+
+    async def test(app, pilot) -> None:
+        await press(app, pilot, "left")
+        assert log.read_text().count("request") == 1
+        await click(app, pilot, (5, 5))
+        await press(app, pilot, "right")
+        assert log.read_text().count("request") == 2
+        assert status_text(app) == "O to move"
+
+    run(test, engine=engine)
+
+
 UNKNOWN_RESULT = '{"final": true, "status": "resigned", "to_move": null, "legal": []}'
 
 

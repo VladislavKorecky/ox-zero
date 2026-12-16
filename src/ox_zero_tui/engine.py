@@ -1,6 +1,7 @@
 """Talks to the engine by running `ox-zero` commands, as described in docs/design/cli.md."""
 
 import asyncio
+import contextlib
 import json
 from dataclasses import dataclass
 
@@ -40,14 +41,15 @@ class EngineClient:
     async def status(self, moves: tuple[Move, ...]) -> Status:
         """Ask for the status of the position reached by playing `moves` on the empty board."""
         answer = await self._request("status", moves)
-        try:
-            return Status(
-                result=str(answer["status"]),
-                to_move=answer["to_move"],
-                legal=frozenset((int(row), int(col)) for row, col in answer["legal"]),
-            )
-        except (KeyError, TypeError, ValueError) as error:
-            raise EngineError("bad_answer", f"unexpected status answer: {answer}") from error
+        result, to_move, legal = (answer.get(key) for key in ("status", "to_move", "legal"))
+        if not (
+            isinstance(result, str)
+            and to_move in ("x", "o", None)
+            and isinstance(legal, list)
+            and all(_is_move(move) for move in legal)
+        ):
+            raise EngineError("bad_answer", f"unexpected status answer: {answer}")
+        return Status(result, to_move, frozenset((row, col) for row, col in legal))
 
     async def _request(self, command: str, moves: tuple[Move, ...]) -> dict:
         """Run one request in JSON format and return its final answer, raising its error."""
@@ -66,7 +68,9 @@ class EngineClient:
         try:
             stdout, stderr = await process.communicate()
         except asyncio.CancelledError:
-            process.kill()
+            # The process may have exited between the cancel and the kill.
+            with contextlib.suppress(ProcessLookupError):
+                process.kill()
             await asyncio.shield(process.wait())
             raise
         return _final_answer(
@@ -84,10 +88,21 @@ def _final_answer(stdout: str, stderr: str, exit_code: int | None) -> dict:
         if isinstance(answer, dict) and answer.get("final") is True:
             if "error" in answer:
                 error = answer["error"]
-                if not isinstance(error, dict):
+                code = error.get("code") if isinstance(error, dict) else None
+                message = error.get("message") if isinstance(error, dict) else None
+                if not (isinstance(code, str) and isinstance(message, str)):
                     raise EngineError("bad_answer", f"unexpected error answer: {answer}")
-                raise EngineError(str(error.get("code")), str(error.get("message")))
+                raise EngineError(code, message)
             return answer
     detail = (stderr.strip() or stdout.strip()).splitlines()
     reason = detail[-1] if detail else "no output"
     raise EngineError("no_answer", f"the engine gave no answer (exit code {exit_code}): {reason}")
+
+
+def _is_move(value: object) -> bool:
+    """Whether a JSON value is a move: a list of two integers."""
+    return (
+        isinstance(value, list)
+        and len(value) == 2
+        and all(type(coordinate) is int for coordinate in value)
+    )

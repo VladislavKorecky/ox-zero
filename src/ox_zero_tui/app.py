@@ -75,7 +75,13 @@ class OxZeroApp(App):
         self.show(self.history)
 
     def show(self, history: History) -> None:
-        """Make `history` current, redraw it and ask the engine for the shown position."""
+        """Make `history` current, redraw it and ask the engine for the shown position.
+
+        An unchanged history with a known status, such as stepping back from the start, is
+        left alone.
+        """
+        if history == self.history and self.status is not None:
+            return
         self.history = history
         self.status = None
         self.query_one(Board).show(history.shown)
