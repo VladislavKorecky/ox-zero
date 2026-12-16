@@ -20,7 +20,7 @@ The codebase leans functional, but that's a direction, not a dogma. Prefer pure 
 The engine has three layers, listed from the bottom up. Each is a separate module and uses only the layers before it in the list:
 
 1. **Game:** positions, moves, pattern detection, results. The rules, with no knowledge of any AI and no PyTorch.
-2. **AI:** chooses moves. One interface, interchangeable implementations behind it (a random player, MCTS, AlphaZero), so the CLI doesn't depend on which one runs. An implementation's internals, such as AlphaZero's network and position encoding, are hidden from the CLI. See [AI interface](#ai-interface).
+2. **AI:** chooses moves. One interface, interchangeable implementations behind it (currently pure MCTS), so the CLI doesn't depend on which one runs. An implementation's internals, such as AlphaZero's network and position encoding, are hidden from the CLI. See [AI interface](#ai-interface).
 3. **CLI:** parses requests, calls the AI and game layers, formats the answers.
 
 Commands that need only the game layer (such as `status`) must not import PyTorch, so they answer in milliseconds.
@@ -41,6 +41,24 @@ An engine searches step by step and leaves the loop to the caller:
 The CLI owns the loop: it stops at the `--sims` and `--time` limits or on a signal, prints progress reports every `--interval` and always runs at least one step. Each engine only implements the steps, so the rules for limits, clocks and stopping are written once, and stopping early can't change which simulations run.
 
 **One engine per build.** The CLI is wired to exactly one implementation, with no flag to choose among them. Replacing it with a stronger one is a new release of the engine.
+
+## MCTS engine
+
+The shipped engine is pure Monte Carlo tree search, with no neural network. It is a baseline, kept as simple as possible. Each simulation:
+
+1. **Selects** a path from the root, at each node taking the child with the highest UCT score, `Q + c·√(ln N_parent / N_child)`. `Q` is the child's mean value in `−1 … +1` for the player who moved into it, and `c = √2`.
+2. **Expands** one untried move of the node it reaches. Untried moves are tried in a random order drawn from the seed.
+3. **Rolls out** from the new node with uniformly random moves until the game ends. A finished game needs no rollout, because its result is exact.
+4. **Backs up** the result along the path, flipping its sign at each level.
+
+The snapshot reads the root:
+
+- **Best move:** the most visited move, ties in flat-index order.
+- **Evaluation:** the best move's `Q`.
+- **Probabilities:** each move's share of the root's visits.
+- **Expected line of play:** the most visited move at each level, followed down the tree.
+
+One seeded random generator makes every random choice, so a search is fully determined by its position, seed and number of simulations.
 
 ## Distribution
 

@@ -8,11 +8,12 @@ import traceback
 from argparse import Namespace
 from contextlib import ExitStack
 
-from ox_zero.ai import Engine, RandomEngine, Snapshot
+from ox_zero.ai import Engine, MctsEngine, Snapshot
 from ox_zero.cli.answers import Answer, Error, Eval, Move, MoveStats, render
 from ox_zero.cli.args import UsageError, build_parser, parse, read_format
 from ox_zero.cli.stopping import StopRequest, stop_signals
 from ox_zero.game import (
+    SCORE_FOR_X,
     IllegalMoveError,
     InvalidPositionError,
     Position,
@@ -30,14 +31,13 @@ DEFAULT_SIZE = 12
 DEFAULT_SIMS = 800
 
 # One engine per build (docs/design/architecture.md#ai-interface).
-ENGINE: Engine = RandomEngine()
+ENGINE: Engine = MctsEngine()
 
 _ERRORS: dict[type[Exception], tuple[str, int]] = {
     UsageError: ("usage_error", 2),
     InvalidPositionError: ("invalid_position", 3),
     IllegalMoveError: ("illegal_move", 4),
 }
-_RESULT_VALUES = {Result.X_WINS: 1.0, Result.O_WINS: -1.0, Result.DRAW: 0.0}
 
 
 def main(argv: list[str] | None = None, engine: Engine = ENGINE) -> int:
@@ -155,7 +155,7 @@ def _finished(position: Position, verbosity: int) -> Answer:
     """Answer a search request on a finished game at once: its result and exact evaluation."""
     fields = [("status", position.result.value)]
     if verbosity >= 1:
-        fields.append(("eval", Eval(_RESULT_VALUES[position.result])))
+        fields.append(("eval", Eval(SCORE_FOR_X[position.result])))
     return Answer(tuple(fields))
 
 

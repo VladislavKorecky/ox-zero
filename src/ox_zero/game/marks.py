@@ -16,3 +16,7 @@ class Result(Enum):
     X_WINS = "x_wins"
     O_WINS = "o_wins"
     DRAW = "draw"
+
+
+# A finished game's value for X (docs/game-model.md#scoring).
+SCORE_FOR_X = {Result.X_WINS: 1.0, Result.O_WINS: -1.0, Result.DRAW: 0.0}

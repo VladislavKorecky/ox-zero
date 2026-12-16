@@ -4,6 +4,7 @@ import json
 from dataclasses import dataclass
 
 import pytest
+from random_engine import RandomEngine
 
 from ox_zero.ai import Snapshot
 from ox_zero.cli import main
@@ -13,7 +14,7 @@ DRAW = "XXX/XXO/OOO"  # Full, without a pattern.
 
 
 def run(capsys, *argv: str, engine=None) -> tuple[int, str]:
-    code = main(list(argv)) if engine is None else main(list(argv), engine=engine)
+    code = main(list(argv), engine=RandomEngine() if engine is None else engine)
     return code, capsys.readouterr().out
 
 
@@ -332,3 +333,10 @@ def test_subclassed_errors_keep_their_code(capsys, monkeypatch) -> None:
 
     monkeypatch.setattr(cli_main, "parse_position", raise_too_small)
     assert error_code(capsys, "status", "--position", "X") == (3, "invalid_position")
+
+
+def test_shipped_engine_takes_an_immediate_win(capsys) -> None:
+    # X at 5,6 and O at 5,7: X wins at once with 5,8 (X O X), and no other move wins.
+    code = main(["move", "--moves", "5,6", "5,7", "--seed", "0", "--verbosity", "0"])
+    assert code == 0
+    assert capsys.readouterr().out == "= 5,8\n\n"

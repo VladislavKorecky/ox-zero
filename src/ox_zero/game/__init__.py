@@ -5,7 +5,7 @@ The rules of OXOX, with no knowledge of any AI and no PyTorch.
 
 from ox_zero.game.coordinates import from_row_col, parse_move, to_row_col
 from ox_zero.game.errors import IllegalMoveError, InvalidPositionError
-from ox_zero.game.marks import Mark, Result
+from ox_zero.game.marks import SCORE_FOR_X, Mark, Result
 from ox_zero.game.position import (
     Position,
     empty_position,
@@ -17,6 +17,7 @@ from ox_zero.game.position import (
 )
 
 __all__ = [
+    "SCORE_FOR_X",
     "IllegalMoveError",
     "InvalidPositionError",
     "Mark",

@@ -1,8 +1,10 @@
-"""An engine that plays a uniformly random legal move, chosen by the seed."""
+"""A test double that plays a uniformly random legal move, chosen by the seed.
+
+CLI tests use it in place of the shipped engine: it is fast and its answers are predictable."""
 
 import random
 
-from ox_zero.ai.engine import Snapshot
+from ox_zero.ai import Snapshot
 from ox_zero.game import Position, legal_moves
 
 
