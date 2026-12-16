@@ -41,9 +41,11 @@ class EngineClient:
     async def status(self, moves: tuple[Move, ...]) -> Status:
         """Ask for the status of the position reached by playing `moves` on the empty board."""
         answer = await self._request("status", moves)
-        result, to_move, legal = (answer.get(key) for key in ("status", "to_move", "legal"))
+        keys = ("status", "to_move", "legal")
+        result, to_move, legal = (answer.get(key) for key in keys)
         if not (
-            isinstance(result, str)
+            all(key in answer for key in keys)
+            and isinstance(result, str)
             and to_move in ("x", "o", None)
             and isinstance(legal, list)
             and all(_is_move(move) for move in legal)

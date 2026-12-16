@@ -166,3 +166,10 @@ def test_an_unknown_result_is_shown_as_the_engine_wrote_it() -> None:
         assert status_text(app) == "Result: resigned"
 
     run(test, engine=["sh", "-c", f"printf '%s\\n' '{UNKNOWN_RESULT}'", "fake-engine"])
+
+
+def test_engine_output_is_shown_as_plain_text() -> None:
+    async def test(app, pilot) -> None:
+        assert "[/bold]" in status_text(app)
+
+    run(test, engine=["sh", "-c", "echo 'boom [/bold]' >&2; exit 1", "fake-engine"])

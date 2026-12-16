@@ -65,7 +65,8 @@ class OxZeroApp(App):
         with Horizontal(id="main"):
             yield Board(BOARD_SIZE)
             with Vertical(id="side"):
-                yield Static(id="status")
+                # Plain text: the status can carry engine output, which isn't markup.
+                yield Static(id="status", markup=False)
                 with VerticalScroll(id="moves", can_focus=False):
                     yield MoveList()
         yield Footer()
