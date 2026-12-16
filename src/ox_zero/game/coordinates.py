@@ -14,6 +14,7 @@ def from_row_col(row: int, col: int, n: int) -> int:
 
 
 def to_row_col(move: int, n: int) -> tuple[int, int]:
+    """The (row, col) of the cell at a flat index."""
     return divmod(move, n)
 
 

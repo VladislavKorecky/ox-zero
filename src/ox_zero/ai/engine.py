@@ -27,14 +27,20 @@ class Snapshot:
 
 
 class Search(Protocol):
+    """One search in progress, driven by the caller one simulation at a time."""
+
     def step(self) -> None:
         """Run one more simulation."""
         ...
 
-    def snapshot(self) -> Snapshot: ...
+    def snapshot(self) -> Snapshot:
+        """The search's current answer."""
+        ...
 
 
 class Engine(Protocol):
+    """A way of choosing moves: starts searches on positions."""
+
     def start(self, position: Position, seed: int) -> Search:
         """Begin searching a position whose game is still ongoing.
 
