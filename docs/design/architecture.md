@@ -40,6 +40,8 @@ An engine searches step by step and leaves the loop to the caller:
 - **Step:** run one more simulation.
 - **Snapshot:** the search's current answer: the best move, the evaluation from the mover's perspective, move probabilities, visit counts, the expected line of play and the simulations run.
 
+Engines subclass the interface explicitly, and its methods are abstract, so an engine that leaves one out fails when it is constructed rather than mid-search.
+
 The CLI owns the loop: it stops at the `--sims` and `--time` limits or on a signal, prints progress reports every `--interval` and always runs at least one step. Each engine only implements the steps, so the rules for limits, clocks and stopping are written once, and stopping early can't change which simulations run.
 
 **One engine per build.** The CLI is wired to exactly one implementation, with no flag to choose among them. Replacing it with a stronger one is a new release of the engine.
