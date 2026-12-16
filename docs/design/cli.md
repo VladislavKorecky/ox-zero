@@ -24,6 +24,8 @@ $ ox-zero move --moves 5,5 5,6
 
 Bare `ox-zero` prints help to stderr and exits with code 2. `--help` (or `-h`), alone or after a command, prints help to stdout and exits with code 0.
 
+`ox-zero --version` prints the engine's name and version, `ox-zero 0.3.0`, to stdout and exits with code 0. It names the build, so match records can tell engines apart. It comes before any command; after one it is a `usage_error`.
+
 ### `move`
 
 Searches the position and answers with the best move, plus more at higher [verbosity](#move-and-analyse). The search stops at a limit:
@@ -84,7 +86,7 @@ Moves are parsed strictly: a malformed move, an occupied or off-board cell, or a
 
 ### Formats
 
-**The format changes the messenger, never the message.** Text and JSON carry the same fields in the same order for every command and verbosity; only the notation differs. A text block's first line is the first field's value, and in JSON every field is a key. Two things fall outside the formats: help, which is documentation rather than an answer and is always text, and the error for an invalid `--format`, which has no format to use and comes as text.
+**The format changes the messenger, never the message.** Text and JSON carry the same fields in the same order for every command and verbosity; only the notation differs. A text block's first line is the first field's value, and in JSON every field is a key. Three things fall outside the formats: help and the version, which describe the program rather than answer a request and are always text, and the error for an invalid `--format`, which has no format to use and comes as text.
 
 **Text** is for people. An answer is a block that starts with `=` (success) or `?` (error) and ends with a blank line; `analyse` also prints [progress reports](#progress-reports) as blocks starting with `~`, and `move` prints none. Blocks never contain blank lines, so the blank line always marks the end. The first line holds the main answer and every further line is one field, indented by two spaces: its name, a space and its value.
 

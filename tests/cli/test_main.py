@@ -1,5 +1,6 @@
 """CLI tests for `move` and `status`. Expected values come from docs/design/cli.md."""
 
+import importlib.metadata
 import json
 from dataclasses import dataclass
 
@@ -47,9 +48,17 @@ def test_help_prints_to_stdout(capsys, argv) -> None:
     assert "usage" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("argv", [["--version"], ["--version", "--format", "json"]])
+def test_version_prints_name_and_version_to_stdout(capsys, argv) -> None:
+    assert main(argv) == 0
+    assert capsys.readouterr().out == f"ox-zero {importlib.metadata.version('ox-zero')}\n"
+
+
 @pytest.mark.parametrize(
     "argv",
     [
+        ["move", "--version"],  # --version stands alone, before any command
+        ["status", "--version"],
         ["play"],  # unknown command
         ["status", "--sims", "5"],  # flag the command doesn't take
         ["status", "--verbosity", "1"],

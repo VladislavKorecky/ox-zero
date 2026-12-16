@@ -1,6 +1,7 @@
 """Reading a request from the command line, as specified in docs/design/cli.md#inputs."""
 
 import argparse
+from importlib.metadata import version
 from typing import NoReturn
 
 FORMATS = ("text", "json")
@@ -55,6 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = _Parser(
         prog="ox-zero", description="Answers questions about OXOX positions, one call at a time."
     )
+    parser.add_argument("--version", action="version", version=f"ox-zero {version('ox-zero')}")
     commands = parser.add_subparsers(dest="command", required=True, parser_class=_Parser)
 
     move = commands.add_parser("move", help="find a move to play")
