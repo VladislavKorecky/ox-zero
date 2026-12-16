@@ -17,18 +17,19 @@ from ox_zero.game import SCORE_FOR_X, to_row_col
 from ox_zero_match.engines import Budget, CommandEngine, EngineError
 from ox_zero_match.games import BOARD_SIZE, Game, play_match
 from ox_zero_match.openings import draw_openings
-from ox_zero_match.stats import Pair, Summary, summarise
+from ox_zero_match.stats import Summary, summarise
 
 DEFAULT_TIME_MS = 1000
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run a match and return the exit code: 0 when it finishes, 1 when an engine fails."""
+    """Run a match and return the exit code: 0 when it finishes, 1 when an engine fails and
+    130 when it is interrupted."""
     parser = _parser()
     args = parser.parse_args(argv)
     budget = Budget.sims(args.sims) if args.sims is not None else Budget.time(args.time)
-    a = CommandEngine("A", tuple(shlex.split(args.engine_a)), budget)
-    b = CommandEngine("B", tuple(shlex.split(args.engine_b)), budget)
+    a = CommandEngine("A", tuple(shlex.split(args.engine_a)), budget, BOARD_SIZE)
+    b = CommandEngine("B", tuple(shlex.split(args.engine_b)), budget, BOARD_SIZE)
     seed = secrets.randbits(63) if args.seed is None else args.seed
     rng = random.Random(seed)
     try:
@@ -37,26 +38,26 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"--pairs: {error}")
     game_seeds = [rng.getrandbits(63) for _ in range(2 * args.pairs)]
     out = args.out or Path("matches") / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}.jsonl"
+    if out.exists():
+        parser.error(f"--out: {out} already exists")
+    header = _header(a, b, budget, seed, args.pairs)  # before the record file dirties the tree
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    pairs: list[Pair] = []
-    pending: list[float] = []  # A's score in the current pair's finished game
+    scores: list[float] = []  # A's score in each finished game
     started = time.monotonic()
-    with out.open("w") as records:
-        _write(records, _header(a, b, budget, seed, args.pairs))
+    with out.open("x") as records:
+        _write(records, header)
         try:
             for number, game in enumerate(play_match(a, b, openings, game_seeds)):
                 _write(records, _game_record(game, number // 2))
-                pending.append(_score_for_a(game))
-                if len(pending) == 2:
-                    pairs.append((pending[0], pending[1]))
-                    pending = []
+                scores.append(_score_for_a(game))
                 _progress(number + 1, 2 * args.pairs, game, started)
-        except EngineError as error:
-            print(f"match aborted: {error}", file=sys.stderr)
-            _report(a, b, summarise(pairs), out, sys.stdout)
-            return 1
-    _report(a, b, summarise(pairs), out, sys.stdout)
+        except (EngineError, KeyboardInterrupt) as error:
+            stopped = "interrupted" if isinstance(error, KeyboardInterrupt) else str(error)
+            print(f"match aborted: {stopped}", file=sys.stderr)
+            _report(a, b, summarise(scores), out, sys.stdout)
+            return 1 if isinstance(error, EngineError) else 130
+    _report(a, b, summarise(scores), out, sys.stdout)
     return 0
 
 
@@ -128,20 +129,24 @@ def _game_record(game: Game, pair: int) -> dict:
 
 
 def _runner_commit() -> dict:
-    """The git commit the runner's own source is at, and whether it has uncommitted changes.
+    """The git commit the runner's source is at, and whether the source it runs (src/, which
+    holds the runner and the game rules it imports) has uncommitted changes.
 
-    Both are None when the runner isn't running from a git checkout.
+    Both are None when the runner isn't running from a git checkout or git is missing.
     """
-    here = Path(__file__).parent
+    source = Path(__file__).parent.parent
 
     def git(*args: str) -> str | None:
-        done = subprocess.run(["git", "-C", str(here), *args], capture_output=True, text=True)
+        try:
+            done = subprocess.run(["git", "-C", str(source), *args], capture_output=True, text=True)
+        except OSError:
+            return None
         return done.stdout.strip() if done.returncode == 0 else None
 
     commit = git("rev-parse", "HEAD")
     if commit is None:
         return {"commit": None, "dirty": None}
-    return {"commit": commit, "dirty": bool(git("status", "--porcelain"))}
+    return {"commit": commit, "dirty": bool(git("status", "--porcelain", "--", "."))}
 
 
 def _write(records: TextIO, record: dict) -> None:

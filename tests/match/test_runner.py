@@ -10,7 +10,7 @@ FAKE = f"{sys.executable} {Path(__file__).with_name('fake_engine.py')}"
 
 
 def run(tmp_path, capsys, *, a="first", b="first", pairs=2, seed=3) -> tuple[int, list, str, str]:
-    out = tmp_path / "match.jsonl"
+    out = tmp_path / f"match-{a}-{b}-{seed}-{len(list(tmp_path.iterdir()))}.jsonl"
     code = main(
         [
             "--engine-a", f"{FAKE} {a}", "--engine-b", f"{FAKE} {b}",
@@ -68,3 +68,23 @@ def test_more_pairs_than_openings_is_a_usage_error(tmp_path) -> None:
         assert exit_.code == 2
     else:
         raise AssertionError("expected a usage error")
+
+
+def test_an_engine_that_cannot_start_aborts_cleanly(tmp_path, capsys) -> None:
+    out = tmp_path / "m.jsonl"
+    code = main(["--engine-a", "no-such-ox-zero-binary", "--engine-b", FAKE + " first",
+                 "--pairs", "1", "--sims", "1", "--out", str(out)])  # fmt: skip
+    assert code == 1
+    assert "engine A" in capsys.readouterr().err
+
+
+def test_an_existing_record_is_never_overwritten(tmp_path) -> None:
+    out = tmp_path / "m.jsonl"
+    out.write_text("keep me")
+    try:
+        main(["--engine-a", "x", "--engine-b", "y", "--pairs", "1", "--out", str(out)])
+    except SystemExit as exit_:
+        assert exit_.code == 2
+    else:
+        raise AssertionError("expected a usage error")
+    assert out.read_text() == "keep me"

@@ -1,5 +1,6 @@
-"""Match statistics from engine A's point of view, counting each colour-swapped pair of games
-as one sample (the pentanomial model), as described in docs/design/match-runner.md#statistics.
+"""Match statistics from engine A's point of view (1 win, ½ draw, 0 loss), counting each
+colour-swapped pair of games as one sample (the pentanomial model), as described in
+docs/design/match-runner.md#statistics.
 """
 
 import math
@@ -9,8 +10,6 @@ from dataclasses import dataclass
 
 # Two-sided 95% quantile of the standard normal distribution.
 Z_95 = 1.959964
-
-Pair = tuple[float, float]  # A's score in each game of a pair: 1 win, ½ draw, 0 loss
 
 
 @dataclass(frozen=True)
@@ -32,9 +31,13 @@ class Summary:
     elo_interval: tuple[float, float] | None
 
 
-def summarise(pairs: Sequence[Pair]) -> Summary:
-    """The statistics of a match's finished game pairs."""
-    games = [score for pair in pairs for score in pair]
+def summarise(games: Sequence[float]) -> Summary:
+    """The statistics of a match from A's score in each finished game, in the order played.
+
+    Games 2k and 2k + 1 share an opening and form pair k. A last game whose partner never
+    finished counts in the wins, draws and losses but not in the pair statistics.
+    """
+    pairs = list(zip(games[0::2], games[1::2], strict=False))
     points = [sum(pair) for pair in pairs]
     pentanomial = tuple(points.count(total / 2) for total in range(5))
     score = elo = interval = None

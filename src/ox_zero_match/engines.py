@@ -45,15 +45,13 @@ def move_command(
 
 @dataclass(frozen=True)
 class CommandEngine:
-    """One contestant: a name for reports, the command that runs it and its budget per move.
-
-    Games start from the empty 12×12 board, the protocol's default position.
-    """
+    """One contestant: a name for reports, the command that runs it, its budget per move and
+    the board size n. Games start from the protocol's default position, the empty board."""
 
     name: str
     command: tuple[str, ...]
     budget: Budget
-    n: int = 12
+    n: int
 
     def move(self, moves: Sequence[int], seed: int) -> int:
         """The engine's move after `moves`, as a flat index on the board.
@@ -62,11 +60,14 @@ class CommandEngine:
         cell is free is for the caller to check.
         """
         # TODO: no timeout, so a hung engine hangs the match until Ctrl-C; add one if it bites.
-        done = subprocess.run(
-            move_command(self.command, moves, self.n, seed, self.budget),
-            capture_output=True,
-            text=True,
-        )
+        try:
+            done = subprocess.run(
+                move_command(self.command, moves, self.n, seed, self.budget),
+                capture_output=True,
+                text=True,
+            )
+        except OSError as error:
+            raise self._error(f"could not be started: {error}") from error
         lines = done.stdout.strip().splitlines()
         try:
             answer = json.loads(lines[-1]) if lines else None
@@ -87,7 +88,10 @@ class CommandEngine:
 
     def version(self) -> str | None:
         """What `--version` prints, or None if the build doesn't answer it."""
-        done = subprocess.run([*self.command, "--version"], capture_output=True, text=True)
+        try:
+            done = subprocess.run([*self.command, "--version"], capture_output=True, text=True)
+        except OSError:
+            return None
         return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else None
 
     def _error(self, problem: str) -> EngineError:

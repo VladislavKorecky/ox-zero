@@ -25,7 +25,7 @@ uv run python -m ox_zero_match \
 | `--time MS` | Milliseconds per move. | 1000 |
 | `--sims K` | Simulations per move, in place of `--time`. | none |
 | `--seed INT` | Match seed. | random |
-| `--out PATH` | Record file. | `matches/<UTC time>.jsonl` |
+| `--out PATH` | Record file. It must not exist yet, so no record is ever overwritten. | `matches/<UTC time>.jsonl` |
 
 Results are reported from engine A's point of view. Progress goes to stderr, one line per finished game with an estimate of the time left, and the summary to stdout.
 
@@ -35,7 +35,7 @@ Results are reported from engine A's point of view. Progress goes to stderr, one
 - **Fair pairs.** Every opening is played twice, with A as X and then B as X.
 - **Openings.** Every pair starts from two fixed moves, X's then O's, drawn from the match seed without repeats. Openings that X can win on the next move are excluded: with two marks on the board, that happens exactly when O is next to X and the cell beyond O is on the board. On 12×12 that leaves 19,712 of the 20,592 ordered two-move openings. Symmetric openings count as distinct, because a network isn't guaranteed to treat them the same.
 - **Seeds.** The match seed draws the openings and a seed for every game, and each game's seed draws the `--seed` of each of its moves. With `--sims`, a game replays exactly from its seed. With `--time`, it doesn't, and the record's move list is what happened.
-- **Failures.** If an engine crashes, answers with an error or plays an illegal move, the match stops with exit code 1 and the message names the engine and its command. The games finished so far stay in the record and the summary.
+- **Failures.** If an engine can't be started, crashes, answers with an error or plays an illegal move, the match stops with exit code 1 and the message names the engine and its command. Ctrl-C stops it too, with exit code 130. Either way, the games finished so far stay in the record and the summary. A game whose pair partner never finished counts in the wins, draws and losses but not in the pair statistics.
 
 ## Statistics
 
@@ -43,7 +43,7 @@ Each pair of games is one sample, because both games share an opening (the penta
 
 - **Score:** the mean pair score, which equals A's mean score per game.
 - **Elo difference:** `−400 · log10(1/score − 1)`, A minus B. A clean sweep gives ±∞.
-- **95% interval:** `score ± 1.96 · s / √pairs`, where `s` is the sample standard deviation of the pair scores, with both ends mapped to Elo. Ends at or past a score of 0 or 1 are ±∞. It needs at least two pairs.
+- **95% interval:** `score ± 1.96 · s / √pairs`, where `s` is the sample standard deviation of the pair scores, with both ends mapped to Elo. Ends at or past a score of 0 or 1 are ±∞. It needs at least two pairs. When every pair has the same score, the interval has zero width: on those openings the engines played identically. With few pairs that says little, so read it together with the number of pairs.
 
 Counting pairs rather than games keeps the opening's own bias out of the noise. When an opening favours X, both engines win it as X. Per game that looks like a win and a loss. Per pair, it is one even result.
 
@@ -63,7 +63,7 @@ The first line describes the match:
 ```
 
 - `version` is what the engine's `--version` prints, or `null` for builds without it (`v0.1.0` and `v0.2.0`).
-- `runner` is the git commit of the runner's source and whether it had uncommitted changes, both `null` outside a git checkout.
+- `runner` is the git commit of the runner's source and whether `src/`, which holds the runner and the game rules it uses, had uncommitted changes. Both are `null` outside a git checkout.
 
 Every finished game adds a line:
 

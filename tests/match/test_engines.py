@@ -13,7 +13,7 @@ OX_ZERO = (sys.executable, "-c", "from ox_zero.cli import main; raise SystemExit
 
 
 def fake(mode: str) -> CommandEngine:
-    return CommandEngine("A", (*FAKE, mode), Budget.time(50))
+    return CommandEngine("A", (*FAKE, mode), Budget.time(50), 12)
 
 
 def test_move_command_asks_for_a_bare_json_move() -> None:
@@ -25,13 +25,13 @@ def test_move_command_asks_for_a_bare_json_move() -> None:
 
 
 def test_plays_the_real_engine() -> None:
-    engine = CommandEngine("A", OX_ZERO, Budget.sims(1))
+    engine = CommandEngine("A", OX_ZERO, Budget.sims(1), 12)
     move = engine.move((0, 1), seed=1)
     assert 2 <= move < 144
 
 
 def test_reads_the_version() -> None:
-    assert CommandEngine("A", OX_ZERO, Budget.sims(1)).version() == (
+    assert CommandEngine("A", OX_ZERO, Budget.sims(1), 12).version() == (
         f"ox-zero {version('ox-zero')}"
     )
     assert fake("first").version() == "fake 1.0"
@@ -61,3 +61,10 @@ def test_failures_name_the_engine_and_command(mode: str, message: str) -> None:
     assert text.startswith("engine A")
     assert mode in text  # the command is part of the message
     assert message in text
+
+
+def test_a_command_that_cannot_start_is_an_engine_error() -> None:
+    engine = CommandEngine("B", ("no-such-ox-zero-binary",), Budget.sims(1), 12)
+    assert engine.version() is None
+    with pytest.raises(EngineError, match="engine B .*no-such-ox-zero-binary"):
+        engine.move((0, 1), seed=0)
