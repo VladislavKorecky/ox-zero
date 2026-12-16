@@ -2,8 +2,12 @@
 
 The caller drives the search: it starts it, steps it one simulation at a time and reads a
 snapshot whenever it needs an answer. Limits, clocks and stopping stay with the caller.
+
+Engines subclass these protocols, so one that leaves out a method can't be constructed. Test
+doubles may still match them structurally, without subclassing.
 """
 
+from abc import abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Protocol
@@ -29,10 +33,12 @@ class Snapshot:
 class Search(Protocol):
     """One search in progress, driven by the caller one simulation at a time."""
 
+    @abstractmethod
     def step(self) -> None:
         """Run one more simulation."""
         ...
 
+    @abstractmethod
     def snapshot(self) -> Snapshot:
         """The search's current answer."""
         ...
@@ -41,6 +47,7 @@ class Search(Protocol):
 class Engine(Protocol):
     """A way of choosing moves: starts searches on positions."""
 
+    @abstractmethod
     def start(self, position: Position, seed: int) -> Search:
         """Begin searching a position whose game is still ongoing.
 
