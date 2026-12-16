@@ -8,7 +8,7 @@ import math
 import random
 from dataclasses import dataclass, field
 
-from ox_zero.ai.engine import Snapshot
+from ox_zero.ai.engine import Engine, Search, Snapshot
 from ox_zero.game import SCORE_FOR_X, Mark, Position, Result, legal_moves, play, to_move
 
 # How strongly UCT favours rarely tried moves over ones that have scored well so far.
@@ -16,7 +16,7 @@ from ox_zero.game import SCORE_FOR_X, Mark, Position, Result, legal_moves, play,
 EXPLORATION = math.sqrt(2)
 
 
-class MctsEngine:
+class MctsEngine(Engine):
     """The Engine that answers with pure MCTS."""
 
     def start(self, position: Position, seed: int) -> MctsSearch:
@@ -44,7 +44,7 @@ class _Node:
     total: float = 0.0
 
 
-class MctsSearch:
+class MctsSearch(Search):
     """One search in progress: a tree rooted at the position, grown by one node per step."""
 
     def __init__(self, position: Position, seed: int) -> None:

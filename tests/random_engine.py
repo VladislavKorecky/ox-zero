@@ -4,16 +4,16 @@ CLI tests use it in place of the shipped engine: it is fast and its answers are 
 
 import random
 
-from ox_zero.ai import Snapshot
+from ox_zero.ai import Engine, Search, Snapshot
 from ox_zero.game import Position, legal_moves
 
 
-class RandomEngine:
+class RandomEngine(Engine):
     def start(self, position: Position, seed: int) -> RandomSearch:
         return RandomSearch(position, seed)
 
 
-class RandomSearch:
+class RandomSearch(Search):
     """Chooses its move up front, so steps only count simulations and stopping changes nothing.
 
     The statistics it can't measure are placeholders: an even evaluation, all visits on the
