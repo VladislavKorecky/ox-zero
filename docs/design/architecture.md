@@ -13,7 +13,9 @@ The engine is a stateless backend. It answers questions about OXOX positions, an
 
 ## Programming style
 
-The codebase leans functional, but that's a direction, not a dogma. Prefer pure functions and immutable data where they come without hurdles. Where performance needs mutation, such as updating visit counts during a tree search, keep it local inside a function that is pure from the outside. Other paradigms are fine where they fit better.
+- **Immutable data and pure functions by default.** Positions, snapshots and answers never change once built.
+- **Mutable state where it is inherent or performance needs it**, such as a search tree that grows step by step. Keep it private to one object or function and never hand it out: callers only see immutable values.
+- **Every function and class in `src/` has a docstring**, private helpers included: at least one line saying what it does, enough for a reader who doesn't know the algorithm. Abbreviations are spelled out once. Tests are exempt, because their names describe them.
 
 ## Layers
 
