@@ -141,3 +141,13 @@ def test_clicking_a_move_in_the_list_jumps_there() -> None:
         assert app.history.moves == ((5, 5), (5, 6), (6, 6))
 
     run(test)
+
+
+UNKNOWN_RESULT = '{"final": true, "status": "resigned", "to_move": null, "legal": []}'
+
+
+def test_an_unknown_result_is_shown_as_the_engine_wrote_it() -> None:
+    async def test(app, pilot) -> None:
+        assert status_text(app) == "Result: resigned"
+
+    run(test, engine=["sh", "-c", f"printf '%s\\n' '{UNKNOWN_RESULT}'", "fake-engine"])

@@ -1,6 +1,6 @@
 # TUI
 
-A terminal interface to the engine, built with [Textual](https://textual.textualize.io), for playing and analysing games with the mouse or the keyboard.
+A terminal interface to the engine, built with [Textual](https://textual.textualize.io), for playing games with the mouse and stepping through them with the keyboard.
 
 ## Boundary
 

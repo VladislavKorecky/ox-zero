@@ -47,3 +47,29 @@ def test_a_missing_engine_command_is_an_engine_error() -> None:
 def test_output_that_is_not_an_answer_is_an_engine_error() -> None:
     with pytest.raises(EngineError):
         asyncio.run(EngineClient(["echo", "hello"]).status(()))
+
+
+def answering(line: str) -> EngineClient:
+    """A fake engine that prints `line` whatever it is asked."""
+    return EngineClient(["sh", "-c", f"printf '%s\\n' '{line}'", "fake-engine"])
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        '{"final": true, "status": "ongoing"}',  # fields missing
+        '{"final": true, "status": "ongoing", "to_move": "x", "legal": 5}',  # wrong type
+        '{"final": true, "error": "oops"}',  # error without code and message
+    ],
+)
+def test_an_answer_of_the_wrong_shape_is_an_engine_error(line: str) -> None:
+    with pytest.raises(EngineError):
+        asyncio.run(answering(line).status(()))
+
+
+def test_no_answer_reports_the_exit_code() -> None:
+    engine = EngineClient(["sh", "-c", "echo crashed; echo ' ' >&2; exit 7", "fake-engine"])
+    with pytest.raises(EngineError) as error:
+        asyncio.run(engine.status(()))
+    assert "crashed" in error.value.message
+    assert "7" in error.value.message

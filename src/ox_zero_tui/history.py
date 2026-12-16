@@ -22,11 +22,6 @@ class History:
         """The moves that lead to the shown position."""
         return self.moves[: self.cursor]
 
-    @property
-    def last_move(self) -> Move | None:
-        """The move that led to the shown position, or None at the start."""
-        return self.moves[self.cursor - 1] if self.cursor else None
-
     def play(self, move: Move) -> History:
         """Play a move on the shown position, dropping any moves that came after it."""
         return History(self.shown + (move,), self.cursor + 1)

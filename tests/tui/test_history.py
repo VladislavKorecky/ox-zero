@@ -48,10 +48,3 @@ def test_playing_after_stepping_back_truncates_the_rest() -> None:
     history = History().play((5, 5)).play((5, 6)).play((6, 6)).go(1).play((0, 0))
     assert history.moves == ((5, 5), (0, 0))
     assert history.cursor == 2
-
-
-def test_last_move_is_the_one_that_led_to_the_shown_position() -> None:
-    history = History().play((5, 5)).play((5, 6))
-    assert history.last_move == (5, 6)
-    assert history.back().last_move == (5, 5)
-    assert history.start().last_move is None

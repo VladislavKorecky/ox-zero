@@ -130,4 +130,4 @@ def _describe(status: Status) -> str:
     """The status line for a position: whose turn it is, or the result."""
     if status.to_move is not None:
         return f"{status.to_move.upper()} to move"
-    return RESULTS[status.result]
+    return RESULTS.get(status.result, f"Result: {status.result}")

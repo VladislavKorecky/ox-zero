@@ -40,11 +40,14 @@ class EngineClient:
     async def status(self, moves: tuple[Move, ...]) -> Status:
         """Ask for the status of the position reached by playing `moves` on the empty board."""
         answer = await self._request("status", moves)
-        return Status(
-            result=answer["status"],
-            to_move=answer["to_move"],
-            legal=frozenset((row, col) for row, col in answer["legal"]),
-        )
+        try:
+            return Status(
+                result=str(answer["status"]),
+                to_move=answer["to_move"],
+                legal=frozenset((int(row), int(col)) for row, col in answer["legal"]),
+            )
+        except (KeyError, TypeError, ValueError) as error:
+            raise EngineError("bad_answer", f"unexpected status answer: {answer}") from error
 
     async def _request(self, command: str, moves: tuple[Move, ...]) -> dict:
         """Run one request in JSON format and return its final answer, raising its error."""
@@ -64,11 +67,14 @@ class EngineClient:
             stdout, stderr = await process.communicate()
         except asyncio.CancelledError:
             process.kill()
+            await asyncio.shield(process.wait())
             raise
-        return _final_answer(stdout.decode(), stderr.decode())
+        return _final_answer(
+            stdout.decode(errors="replace"), stderr.decode(errors="replace"), process.returncode
+        )
 
 
-def _final_answer(stdout: str, stderr: str) -> dict:
+def _final_answer(stdout: str, stderr: str, exit_code: int | None) -> dict:
     """Pick the final answer out of the engine's JSON Lines output, raising its error."""
     for line in stdout.splitlines():
         try:
@@ -77,7 +83,11 @@ def _final_answer(stdout: str, stderr: str) -> dict:
             continue
         if isinstance(answer, dict) and answer.get("final") is True:
             if "error" in answer:
-                raise EngineError(answer["error"]["code"], answer["error"]["message"])
+                error = answer["error"]
+                if not isinstance(error, dict):
+                    raise EngineError("bad_answer", f"unexpected error answer: {answer}")
+                raise EngineError(str(error.get("code")), str(error.get("message")))
             return answer
-    detail = (stderr or stdout).strip().splitlines()
-    raise EngineError("no_answer", detail[-1] if detail else "the engine gave no answer")
+    detail = (stderr.strip() or stdout.strip()).splitlines()
+    reason = detail[-1] if detail else "no output"
+    raise EngineError("no_answer", f"the engine gave no answer (exit code {exit_code}): {reason}")
