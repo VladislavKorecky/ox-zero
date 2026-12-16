@@ -27,7 +27,7 @@ Every game starts from the CLI's default position, the empty 12×12 board.
 
 One screen:
 
-- **Board** on the left, with row and column labels. X and O have their own colours, and the last move is highlighted. Hovering over a legal cell previews the mark of the side to move, so a cell without a preview is one a click won't play.
+- **Board** on the left, with row and column labels. X and O have their own colours, and the last move is highlighted. Hovering over a legal empty cell previews the mark of the side to move, in terminals that report mouse motion.
 - **Side panel** on the right: the status line (`X to move`, `X wins`, `O wins`, `Draw`), then the move list as numbered pairs, X's move then O's, under a `start` line. The shown position is highlighted.
 - **Footer** with the key bindings.
 

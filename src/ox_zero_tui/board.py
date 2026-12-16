@@ -65,8 +65,9 @@ class Board(Widget):
     @property
     def preview(self) -> tuple[Move, str] | None:
         """The hovered cell and the mark previewed on it, or None if nothing is previewed."""
-        if self.hovered in self.playable and self.to_move is not None:
-            return self.hovered, self.to_move
+        cell = self.hovered
+        if cell in self.playable and cell not in self.marks and self.to_move is not None:
+            return cell, self.to_move
         return None
 
     def offset_of(self, cell: Move) -> tuple[int, int]:
@@ -91,20 +92,21 @@ class Board(Widget):
 
     def render(self) -> Text:
         """Draw the column labels, then each row with its label."""
+        preview = self.preview
         text = Text(" " * LABEL_WIDTH, style="dim")
         for col in range(self.board_size):
             text.append(f"{col:^{CELL_WIDTH}}", style="dim")
         for row in range(self.board_size):
             text.append(f"\n{row:>{LABEL_WIDTH - 1}} ", style="dim")
             for col in range(self.board_size):
-                text.append(*self._cell((row, col)))
+                text.append(*self.render_cell((row, col), preview))
         return text
 
-    def _cell(self, cell: Move) -> tuple[str, str]:
-        """One cell's text and style, with the last move highlighted."""
+    def render_cell(self, cell: Move, preview: tuple[Move, str] | None) -> tuple[str, str]:
+        """One cell's text and style, with the last move highlighted and `preview` drawn."""
+        if preview is not None and preview[0] == cell:
+            return f"{preview[1].upper():^{CELL_WIDTH}}", PREVIEW_STYLE
         mark = self.marks.get(cell)
-        if self.preview is not None and self.preview[0] == cell:
-            return f"{self.preview[1].upper():^{CELL_WIDTH}}", PREVIEW_STYLE
         if mark is None:
             return f"{'·':^{CELL_WIDTH}}", "dim"
         style = MARK_STYLES[mark] + (" reverse" if cell == self.last_move else "")

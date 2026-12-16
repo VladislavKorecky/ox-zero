@@ -218,3 +218,16 @@ def test_leaving_the_board_ends_the_preview() -> None:
         assert app.query_one(Board).preview is None
 
     run(test)
+
+
+def test_the_preview_is_drawn_and_follows_the_shown_position() -> None:
+    async def test(app, pilot) -> None:
+        board = app.query_one(Board)
+        await click(app, pilot, (3, 3))
+        await hover(app, pilot, (4, 4))
+        assert board.render_cell((4, 4), board.preview) == (" O ", "dim on #3a3f4b")
+        assert board.render_cell((4, 5), board.preview) == (" · ", "dim")
+        await press(app, pilot, "left")
+        assert board.render_cell((4, 4), board.preview) == (" X ", "dim on #3a3f4b")
+
+    run(test)
