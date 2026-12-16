@@ -12,6 +12,8 @@ class Mark(IntEnum):
 
 
 class Result(Enum):
+    """Whether the game is still running, and if not, how it ended."""
+
     ONGOING = "ongoing"
     X_WINS = "x_wins"
     O_WINS = "o_wins"

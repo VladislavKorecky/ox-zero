@@ -14,6 +14,7 @@ class _StoreOnce(argparse.Action):
     """Stores a flag's value like argparse's default action, but refuses a repeated flag."""
 
     def __call__(self, parser, namespace, values, option_string=None) -> None:
+        """Store the value, or report a usage error if this flag was already given."""
         given = namespace.__dict__.setdefault("_given", set())
         if self.dest in given:
             parser.error(f"{option_string} given more than once")
@@ -31,6 +32,7 @@ class _Parser(argparse.ArgumentParser):
         self.register("action", None, _StoreOnce)
 
     def error(self, message: str) -> NoReturn:
+        """Raise the problem as a UsageError instead of printing it and exiting."""
         raise UsageError(message)
 
 

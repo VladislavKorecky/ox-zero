@@ -25,6 +25,7 @@ class Position:
 
 
 def empty_position(n: int) -> Position:
+    """The empty N×N board, X to move."""
     if n < MIN_SIZE:
         raise InvalidPositionError(f"board size must be at least {MIN_SIZE}, got {n}")
     return Position(n, (Mark.EMPTY,) * (n * n), Result.ONGOING)
@@ -89,6 +90,7 @@ def play(position: Position, move: int) -> Position:
 
 
 def _result(cells: tuple[Mark, ...], last_mover: Mark, has_pattern: bool) -> Result:
+    """How the board stands: won by the last mover if it has a pattern, else drawn when full."""
     if has_pattern:
         return Result.X_WINS if last_mover == Mark.X else Result.O_WINS
     if Mark.EMPTY not in cells:

@@ -36,6 +36,7 @@ def stop_signals() -> Iterator[StopRequest]:
     # C call (such as loading network weights) waits for the call to end. Waiting for the
     # signals with signal.sigwait in a helper thread would react at once.
     def handle(signum: int, frame: object) -> None:
+        """Ask the search to stop, and let the next signal kill the process."""
         stop.requested = True
         _set_defaults(handled)
 
