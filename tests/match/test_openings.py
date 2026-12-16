@@ -18,10 +18,7 @@ def test_excludes_exactly_the_openings_x_wins_at_once(n: int) -> None:
         return any(play(position, m).result is Result.X_WINS for m in legal_moves(position))
 
     expected = {
-        (x, o)
-        for x in range(n * n)
-        for o in range(n * n)
-        if x != o and not x_wins_at_once(x, o)
+        (x, o) for x in range(n * n) for o in range(n * n) if x != o and not x_wins_at_once(x, o)
     }
     assert set(allowed_openings(n)) == expected
 
