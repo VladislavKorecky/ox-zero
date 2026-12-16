@@ -1,0 +1,70 @@
+"""The match runner end to end, with fake engines (docs/design/match-runner.md)."""
+
+import json
+import sys
+from pathlib import Path
+
+from ox_zero_match.runner import main
+
+FAKE = f"{sys.executable} {Path(__file__).with_name('fake_engine.py')}"
+
+
+def run(tmp_path, capsys, *, a="first", b="first", pairs=2, seed=3) -> tuple[int, list, str, str]:
+    out = tmp_path / "match.jsonl"
+    code = main(
+        [
+            "--engine-a", f"{FAKE} {a}", "--engine-b", f"{FAKE} {b}",
+            "--pairs", str(pairs), "--sims", "1", "--seed", str(seed), "--out", str(out),
+        ]
+    )  # fmt: skip
+    captured = capsys.readouterr()
+    records = [json.loads(line) for line in out.read_text().splitlines()]
+    return code, records, captured.out, captured.err
+
+
+def test_records_the_match_and_every_game(tmp_path, capsys) -> None:
+    code, records, out, _ = run(tmp_path, capsys)
+    assert code == 0
+    header, *games = records
+    assert header["type"] == "match"
+    assert header["seed"] == 3 and header["pairs"] == 2 and header["budget"] == {"sims": 1}
+    assert header["engines"]["A"] == {"command": [*FAKE.split(), "first"], "version": "fake 1.0"}
+    assert set(header["runner"]) == {"commit", "dirty"}
+    assert [(g["type"], g["pair"], g["x"], g["o"]) for g in games] == [
+        ("game", 0, "A", "B"),
+        ("game", 0, "B", "A"),
+        ("game", 1, "A", "B"),
+        ("game", 1, "B", "A"),
+    ]
+    for game in games:
+        assert game["moves"][:2] == game["opening"]
+        assert len(game["seeds"]) == len(game["moves"]) - 2
+        assert game["result"] in ("x_wins", "o_wins", "draw")
+    assert "Elo" in out
+
+
+def test_the_seed_reproduces_openings_and_seeds(tmp_path, capsys) -> None:
+    _, first, _, _ = run(tmp_path, capsys, seed=9)
+    _, again, _, _ = run(tmp_path, capsys, seed=9)
+    _, other, _, _ = run(tmp_path, capsys, seed=10)
+    assert first[1:] == again[1:]
+    assert [g["opening"] for g in first[1:]] != [g["opening"] for g in other[1:]]
+
+
+def test_an_engine_failure_aborts_and_keeps_finished_games(tmp_path, capsys) -> None:
+    code, records, _, err = run(tmp_path, capsys, b="crash")
+    assert code == 1
+    assert [r["type"] for r in records] == ["match"]
+    assert "engine B" in err and "crash" in err
+    assert records[0]["engines"]["B"]["version"] is None
+
+
+def test_more_pairs_than_openings_is_a_usage_error(tmp_path) -> None:
+    try:
+        main(
+            ["--engine-a", "x", "--engine-b", "y", "--pairs", "19713", "--out", str(tmp_path / "m")]
+        )
+    except SystemExit as exit_:
+        assert exit_.code == 2
+    else:
+        raise AssertionError("expected a usage error")
