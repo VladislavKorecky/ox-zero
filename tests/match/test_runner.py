@@ -99,3 +99,17 @@ def test_a_malformed_or_empty_engine_command_is_a_usage_error(tmp_path) -> None:
             assert exit_.code == 2
         else:
             raise AssertionError(f"expected a usage error for {command!r}")
+
+
+def test_bad_seeds_and_record_paths_are_usage_errors(tmp_path) -> None:
+    (tmp_path / "file").write_text("")
+    for extra in [["--seed", "-5"], ["--out", str(tmp_path / "file" / "m.jsonl")]]:
+        argv = ["--engine-a", "x", "--engine-b", "y", "--pairs", "1", *extra]
+        if "--out" not in extra:
+            argv += ["--out", str(tmp_path / "m.jsonl")]
+        try:
+            main(argv)
+        except SystemExit as exit_:
+            assert exit_.code == 2
+        else:
+            raise AssertionError(f"expected a usage error for {extra}")

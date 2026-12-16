@@ -72,7 +72,7 @@ class CommandEngine:
         lines = done.stdout.strip().splitlines()
         try:
             answer = json.loads(lines[-1]) if lines else None
-        except json.JSONDecodeError:
+        except ValueError:  # malformed JSON, or an integer too long to read
             answer = None
         if isinstance(answer, dict) and isinstance(answer.get("error"), dict):
             error = answer["error"]

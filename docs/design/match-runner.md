@@ -24,7 +24,7 @@ uv run python -m ox_zero_match \
 | `--pairs N` | Openings to play, each twice. | required |
 | `--time MS` | Milliseconds per move. | 1000 |
 | `--sims K` | Simulations per move, in place of `--time`. | none |
-| `--seed INT` | Match seed. | random |
+| `--seed INT` | Match seed, at least 0. | random |
 | `--out PATH` | Record file. It must not exist yet, so no record is ever overwritten. | `matches/<UTC time>.jsonl` |
 
 Results are reported from engine A's point of view. Progress goes to stderr, one line per finished game with an estimate of the time left, and the summary to stdout.
@@ -35,7 +35,7 @@ Results are reported from engine A's point of view. Progress goes to stderr, one
 - **Fair pairs.** Every opening is played twice, with A as X and then B as X.
 - **Openings.** Every pair starts from two fixed moves, X's then O's, drawn from the match seed without repeats. Openings that X can win on the next move are excluded: with two marks on the board, that happens exactly when O is next to X and the cell beyond O is on the board. On 12×12 that leaves 19,712 of the 20,592 ordered two-move openings. Symmetric openings count as distinct, because a network isn't guaranteed to treat them the same.
 - **Seeds.** The match seed draws the openings and a seed for every game, and each game's seed draws the `--seed` of each of its moves. With `--sims`, a game replays exactly from its seed. With `--time`, it doesn't, and the record's move list is what happened.
-- **Failures.** If an engine can't be started, crashes, answers with an error or plays an illegal move, the match stops with exit code 1 and the message names the engine and its command. Ctrl-C stops it too, with exit code 130. Either way, the games finished so far stay in the record and the summary. A game whose pair partner never finished counts in the wins, draws and losses but not in the pair statistics.
+- **Failures.** If an engine can't be started, crashes, answers with an error or plays an illegal move, the match stops with exit code 1, naming the engine, and the summary that follows lists both engines' commands. A record that can't be written stops it the same way. Ctrl-C stops it too, with exit code 130. Either way, the games finished so far stay in the record and the summary. A game whose pair partner never finished counts in the wins, draws and losses but not in the pair statistics.
 
 ## Statistics
 

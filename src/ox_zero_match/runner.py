@@ -23,8 +23,8 @@ DEFAULT_TIME_MS = 1000
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run a match and return the exit code: 0 when it finishes, 1 when an engine fails and
-    130 when it is interrupted."""
+    """Run a match and return the exit code: 0 when it finishes, 1 when an engine fails or the
+    record can't be written, and 130 when it is interrupted."""
     parser = _parser()
     args = parser.parse_args(argv)
     budget = Budget.sims(args.sims) if args.sims is not None else Budget.time(args.time)
@@ -45,18 +45,22 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         print("match aborted: interrupted", file=sys.stderr)
         return 130
-    out.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        records = out.open("x")
+    except OSError as error:
+        parser.error(f"--out: {error}")
 
     scores: list[float] = []  # A's score in each finished game
     started = time.monotonic()
-    with out.open("x") as records:
-        _write(records, header)
+    with records:
         try:
+            _write(records, header)
             for number, game in enumerate(play_match(a, b, openings, game_seeds)):
                 _write(records, _game_record(game, number // 2))
                 scores.append(_score_for_a(game))
                 _progress(number + 1, 2 * args.pairs, game, started)
-        except (EngineError, KeyboardInterrupt) as error:
+        except (EngineError, OSError, KeyboardInterrupt) as error:
             stopped = "interrupted" if isinstance(error, KeyboardInterrupt) else str(error)
             print(f"match aborted: {stopped}", file=sys.stderr)
             _report(a, b, summarise(scores), out, sys.stdout)
@@ -99,9 +103,17 @@ def _parser() -> argparse.ArgumentParser:
         help=f"milliseconds per move (default {DEFAULT_TIME_MS})",
     )
     budget.add_argument("--sims", type=_positive, metavar="K", help="simulations per move")
-    parser.add_argument("--seed", type=int, help="match seed (default random)")
+    parser.add_argument("--seed", type=_non_negative, help="match seed (default random)")
     parser.add_argument("--out", type=Path, help="record file (default matches/<time>.jsonl)")
     return parser
+
+
+def _non_negative(text: str) -> int:
+    """An argparse type for seeds, which must be at least 0: Random seeds from |seed|."""
+    value = int(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError(f"must be at least 0, got {value}")
+    return value
 
 
 def _positive(text: str) -> int:
