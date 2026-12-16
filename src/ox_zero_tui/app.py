@@ -102,6 +102,7 @@ class OxZeroApp(App):
         if history is self.history:
             self.status = status
             self.query_one("#status", Static).update(_describe(status))
+            self.query_one(Board).set_playable(status.legal, status.to_move)
 
     def on_board_clicked(self, event: Board.Clicked) -> None:
         """Play the clicked cell if it is a legal move in the shown position."""

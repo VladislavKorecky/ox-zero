@@ -173,3 +173,48 @@ def test_engine_output_is_shown_as_plain_text() -> None:
         assert "[/bold]" in status_text(app)
 
     run(test, engine=["sh", "-c", "echo 'boom [/bold]' >&2; exit 1", "fake-engine"])
+
+
+async def hover(app, pilot, cell: tuple[int, int]) -> None:
+    await pilot.hover(Board, offset=app.query_one(Board).offset_of(cell))
+    await pilot.pause()
+
+
+def test_hovering_a_legal_cell_previews_the_movers_mark() -> None:
+    async def test(app, pilot) -> None:
+        await hover(app, pilot, (3, 3))
+        assert app.query_one(Board).preview == ((3, 3), "x")
+        await click(app, pilot, (3, 3))
+        await hover(app, pilot, (3, 4))
+        assert app.query_one(Board).preview == ((3, 4), "o")
+
+    run(test)
+
+
+def test_hovering_an_occupied_cell_previews_nothing() -> None:
+    async def test(app, pilot) -> None:
+        await click(app, pilot, (3, 3))
+        await hover(app, pilot, (3, 3))
+        assert app.query_one(Board).preview is None
+
+    run(test)
+
+
+def test_a_finished_game_previews_nothing() -> None:
+    async def test(app, pilot) -> None:
+        for cell in [(5, 5), (5, 6), (5, 7)]:
+            await click(app, pilot, cell)
+        await hover(app, pilot, (0, 0))
+        assert app.query_one(Board).preview is None
+
+    run(test)
+
+
+def test_leaving_the_board_ends_the_preview() -> None:
+    async def test(app, pilot) -> None:
+        await hover(app, pilot, (3, 3))
+        await pilot.hover(MoveList)
+        await pilot.pause()
+        assert app.query_one(Board).preview is None
+
+    run(test)

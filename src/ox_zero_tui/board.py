@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from rich.text import Text
-from textual.events import Click
+from textual.events import Click, Leave, MouseMove
 from textual.message import Message
 from textual.widget import Widget
 
@@ -14,12 +14,14 @@ LABEL_WIDTH = 3
 CELL_WIDTH = 3
 """Columns per cell, so the board looks roughly square in a terminal."""
 MARK_STYLES = {"x": "bold #e06c75", "o": "bold #61afef"}
+PREVIEW_STYLE = "dim on #3a3f4b"
 
 
 class Board(Widget):
     """An N×N board with row and column labels. Clicking a cell posts `Board.Clicked`.
 
     The board only draws what it is given; whether a click is a legal move is up to the app.
+    Hovering over a cell the app marked as playable previews the mark of the side to move.
     """
 
     DEFAULT_CSS = """
@@ -41,12 +43,31 @@ class Board(Widget):
         self.board_size = board_size
         self.marks: dict[Move, str] = {}
         self.last_move: Move | None = None
+        self.playable: frozenset[Move] = frozenset()
+        self.to_move: str | None = None
+        self.hovered: Move | None = None
 
     def show(self, moves: tuple[Move, ...]) -> None:
-        """Draw the position reached by `moves`: X plays the even plies, O the odd ones."""
+        """Draw the position reached by `moves`: X plays the even plies, O the odd ones.
+
+        No cell is playable until `set_playable` says so for this position.
+        """
         self.marks = {move: "xo"[ply % 2] for ply, move in enumerate(moves)}
         self.last_move = moves[-1] if moves else None
+        self.set_playable(frozenset(), None)
+
+    def set_playable(self, cells: frozenset[Move], to_move: str | None) -> None:
+        """Mark `cells` as playable by `to_move`, so hovering over them previews its mark."""
+        self.playable = cells
+        self.to_move = to_move
         self.refresh()
+
+    @property
+    def preview(self) -> tuple[Move, str] | None:
+        """The hovered cell and the mark previewed on it, or None if nothing is previewed."""
+        if self.hovered in self.playable and self.to_move is not None:
+            return self.hovered, self.to_move
+        return None
 
     def offset_of(self, cell: Move) -> tuple[int, int]:
         """The `(x, y)` offset within the widget of a cell's centre."""
@@ -82,6 +103,8 @@ class Board(Widget):
     def _cell(self, cell: Move) -> tuple[str, str]:
         """One cell's text and style, with the last move highlighted."""
         mark = self.marks.get(cell)
+        if self.preview is not None and self.preview[0] == cell:
+            return f"{self.preview[1].upper():^{CELL_WIDTH}}", PREVIEW_STYLE
         if mark is None:
             return f"{'·':^{CELL_WIDTH}}", "dim"
         style = MARK_STYLES[mark] + (" reverse" if cell == self.last_move else "")
@@ -92,3 +115,15 @@ class Board(Widget):
         cell = self.cell_at(event.x, event.y)
         if cell is not None:
             self.post_message(self.Clicked(cell))
+
+    def on_mouse_move(self, event: MouseMove) -> None:
+        """Track the hovered cell, redrawing when it changes."""
+        cell = self.cell_at(event.x, event.y)
+        if cell != self.hovered:
+            self.hovered = cell
+            self.refresh()
+
+    def on_leave(self, event: Leave) -> None:
+        """Forget the hovered cell when the mouse leaves the board."""
+        self.hovered = None
+        self.refresh()
