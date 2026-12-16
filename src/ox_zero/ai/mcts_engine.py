@@ -1,5 +1,8 @@
-"""Pure Monte Carlo tree search: UCT selection, one expansion and a uniformly random rollout per
-simulation, as described in docs/design/architecture.md#mcts-engine."""
+"""Pure Monte Carlo tree search (MCTS), as described in docs/design/architecture.md#mcts-engine.
+
+Each simulation walks down the tree choosing moves by UCT, adds one new position to the tree,
+plays random moves from it to the end of the game and credits the result to every position on
+the way. Over many simulations, the most promising moves collect the most visits."""
 
 import math
 import random
@@ -8,19 +11,26 @@ from dataclasses import dataclass, field
 from ox_zero.ai.engine import Snapshot
 from ox_zero.game import SCORE_FOR_X, Mark, Position, Result, legal_moves, play, to_move
 
+# How strongly UCT favours rarely tried moves over ones that have scored well so far.
 # TODO: the textbook UCB1 constant, untuned; tune it with the match runner.
 EXPLORATION = math.sqrt(2)
 
 
 class MctsEngine:
+    """The Engine that answers with pure MCTS."""
+
     def start(self, position: Position, seed: int) -> MctsSearch:
+        """Begin a search on an ongoing position; the seed decides every random choice."""
         return MctsSearch(position, seed)
 
 
 @dataclass
 class _Node:
-    """A position in the tree. total sums simulation values from the perspective of `mover`,
-    the player whose move led here, so a parent picks among children by their own totals.
+    """A position in the search tree and the statistics gathered for it.
+
+    untried holds the legal moves not yet added as children, in the order they will be. total
+    sums the results of the simulations through this node from the perspective of `mover`, the
+    player whose move led here, so a parent compares its children from its own mover's side.
 
     TODO: every node keeps its full position and untried list, so a long analysis fills memory
     fast; store only the move and replay positions down the path if memory becomes the limit.
@@ -35,6 +45,8 @@ class _Node:
 
 
 class MctsSearch:
+    """One search in progress: a tree rooted at the position, grown by one node per step."""
+
     def __init__(self, position: Position, seed: int) -> None:
         if position.result is not Result.ONGOING:
             raise ValueError("cannot search a finished game")
@@ -42,6 +54,7 @@ class MctsSearch:
         self._root = self._node(position, Mark(-to_move(position)))
 
     def step(self) -> None:
+        """Run one simulation: select, expand, roll out and back the result up."""
         node = self._root
         path = [node]
         while not node.untried and node.children:
@@ -61,6 +74,7 @@ class MctsSearch:
             value = -value
 
     def snapshot(self) -> Snapshot:
+        """The current answer, read from the visit counts and values at the root."""
         root = self._root
         moves = legal_moves(root.position)
         visits = {move: _visits(root, move) for move in moves}
@@ -85,12 +99,13 @@ class MctsSearch:
         )
 
     def _node(self, position: Position, mover: Mark) -> _Node:
+        """A new, unvisited node whose untried moves are shuffled by the search's seed."""
         untried = list(legal_moves(position))
         self._rng.shuffle(untried)  # expand children in a seeded random order
         return _Node(position, mover, untried)
 
     def _rollout(self, position: Position) -> float:
-        """Play uniformly random moves to the end; the result's value for X."""
+        """Play uniformly random moves to the end of the game; the result's value for X."""
         # TODO: legal_moves and play each copy or scan all N² cells per ply; keep a mutable
         # board for the rollout if profiling shows it matters.
         while position.result is Result.ONGOING:
@@ -99,14 +114,19 @@ class MctsSearch:
 
 
 def _uct(child: _Node, parent_visits: int) -> float:
+    """The child's Upper Confidence bound applied to Trees (UCT) score: its mean value plus an
+    exploration bonus that grows the less often it was tried. Picking the highest score balances
+    exploiting moves that look good with exploring ones whose value is still uncertain."""
     return _mean(child) + EXPLORATION * math.sqrt(math.log(parent_visits) / child.visits)
 
 
 def _mean(node: _Node) -> float:
+    """The node's average simulation result, from its mover's perspective."""
     return node.total / node.visits
 
 
 def _visits(node: _Node, move: int) -> int:
+    """How many simulations played `move` from this node; 0 if it has no child for it yet."""
     child = node.children.get(move)
     return child.visits if child else 0
 
