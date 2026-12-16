@@ -65,6 +65,7 @@ class CommandEngine:
                 move_command(self.command, moves, self.n, seed, self.budget),
                 capture_output=True,
                 text=True,
+                errors="replace",
             )
         except OSError as error:
             raise self._error(f"could not be started: {error}") from error
@@ -89,7 +90,9 @@ class CommandEngine:
     def version(self) -> str | None:
         """What `--version` prints, or None if the build doesn't answer it."""
         try:
-            done = subprocess.run([*self.command, "--version"], capture_output=True, text=True)
+            done = subprocess.run(
+                [*self.command, "--version"], capture_output=True, text=True, errors="replace"
+            )
         except OSError:
             return None
         return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else None

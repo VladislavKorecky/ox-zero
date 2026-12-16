@@ -88,3 +88,14 @@ def test_an_existing_record_is_never_overwritten(tmp_path) -> None:
     else:
         raise AssertionError("expected a usage error")
     assert out.read_text() == "keep me"
+
+
+def test_a_malformed_or_empty_engine_command_is_a_usage_error(tmp_path) -> None:
+    for command in ['uvx "ox-zero', "", "   "]:
+        try:
+            main(["--engine-a", command, "--engine-b", "y", "--pairs", "1",
+                  "--out", str(tmp_path / "m.jsonl")])  # fmt: skip
+        except SystemExit as exit_:
+            assert exit_.code == 2
+        else:
+            raise AssertionError(f"expected a usage error for {command!r}")

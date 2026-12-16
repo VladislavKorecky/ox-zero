@@ -28,8 +28,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
     budget = Budget.sims(args.sims) if args.sims is not None else Budget.time(args.time)
-    a = CommandEngine("A", tuple(shlex.split(args.engine_a)), budget, BOARD_SIZE)
-    b = CommandEngine("B", tuple(shlex.split(args.engine_b)), budget, BOARD_SIZE)
+    a = CommandEngine("A", _command(parser, "--engine-a", args.engine_a), budget, BOARD_SIZE)
+    b = CommandEngine("B", _command(parser, "--engine-b", args.engine_b), budget, BOARD_SIZE)
     seed = secrets.randbits(63) if args.seed is None else args.seed
     rng = random.Random(seed)
     try:
@@ -40,7 +40,11 @@ def main(argv: list[str] | None = None) -> int:
     out = args.out or Path("matches") / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}.jsonl"
     if out.exists():
         parser.error(f"--out: {out} already exists")
-    header = _header(a, b, budget, seed, args.pairs)  # before the record file dirties the tree
+    try:
+        header = _header(a, b, budget, seed, args.pairs)  # before the record file dirties the tree
+    except KeyboardInterrupt:
+        print("match aborted: interrupted", file=sys.stderr)
+        return 130
     out.parent.mkdir(parents=True, exist_ok=True)
 
     scores: list[float] = []  # A's score in each finished game
@@ -59,6 +63,17 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if isinstance(error, EngineError) else 130
     _report(a, b, summarise(scores), out, sys.stdout)
     return 0
+
+
+def _command(parser: argparse.ArgumentParser, flag: str, text: str) -> tuple[str, ...]:
+    """An engine's command line split like a shell line; a usage error if malformed or empty."""
+    try:
+        command = tuple(shlex.split(text))
+    except ValueError as error:
+        parser.error(f"{flag}: {error}")
+    if not command:
+        parser.error(f"{flag}: the command is empty")
+    return command
 
 
 def _score_for_a(game: Game) -> float:
@@ -132,7 +147,8 @@ def _runner_commit() -> dict:
     """The git commit the runner's source is at, and whether the source it runs (src/, which
     holds the runner and the game rules it imports) has uncommitted changes.
 
-    Both are None when the runner isn't running from a git checkout or git is missing.
+    Both are None when the runner isn't running from a git checkout or git is missing, and
+    dirty alone when git can't read the status.
     """
     source = Path(__file__).parent.parent
 
@@ -146,7 +162,8 @@ def _runner_commit() -> dict:
     commit = git("rev-parse", "HEAD")
     if commit is None:
         return {"commit": None, "dirty": None}
-    return {"commit": commit, "dirty": bool(git("status", "--porcelain", "--", "."))}
+    status = git("status", "--porcelain", "--", ".")
+    return {"commit": commit, "dirty": None if status is None else bool(status)}
 
 
 def _write(records: TextIO, record: dict) -> None:

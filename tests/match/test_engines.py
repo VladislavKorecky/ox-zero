@@ -68,3 +68,13 @@ def test_a_command_that_cannot_start_is_an_engine_error() -> None:
     assert engine.version() is None
     with pytest.raises(EngineError, match="engine B .*no-such-ox-zero-binary"):
         engine.move((0, 1), seed=0)
+
+
+def test_output_that_is_not_utf8_is_an_engine_error() -> None:
+    engine = CommandEngine(
+        "A", (sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'\\xe9')"),
+        Budget.sims(1), 12,
+    )  # fmt: skip
+    assert engine.version() == "�"
+    with pytest.raises(EngineError, match="engine A"):
+        engine.move((0, 1), seed=0)
