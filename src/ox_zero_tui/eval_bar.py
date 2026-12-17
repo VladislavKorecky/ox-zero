@@ -24,6 +24,8 @@ class EvalBar(Widget):
     EvalBar {{
         width: {WIDTH};
         height: auto;
+        /* Level with the board's rows, below its column labels. */
+        margin-top: 1;
         margin-right: 2;
     }}
     """

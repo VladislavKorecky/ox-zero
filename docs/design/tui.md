@@ -23,17 +23,17 @@ The TUI holds the game; the engine holds none of it.
 - **Status:** for every position it shows, the TUI asks `ox-zero status` for the result, the side to move and the legal moves. Until the answer arrives, clicks on the board are ignored, so every move the TUI plays is one the engine called legal. If the engine can't be run or answers with an error, the TUI shows the error in place of the status.
 - **Analysis:** for every position it shows, the TUI also runs `ox-zero analyse --verbosity 2` and displays each progress report. The search runs until the shown position changes. Then the TUI kills the old search and starts a new one, so the analysis on screen always belongs to the shown position. A finished game gets its exact evaluation at once. Analysis errors appear in the analysis panel.
 
+Every game starts from the CLI's default position, the empty 12×12 board.
+
 ## Engine processes
 
 Every request is a fresh `ox-zero` process, as the [CLI](cli.md) prescribes. Each runs in a process group of its own, and a request that is no longer wanted, such as the analysis of a position that is no longer shown, is ended by killing the whole group with SIGKILL. The group catches a wrapper's engine child too, as with `uvx ox-zero@…`. SIGKILL rather than the engine's graceful stop, because nobody reads the final answer of a replaced search.
-
-Every game starts from the CLI's default position, the empty 12×12 board.
 
 ## Layout
 
 One screen:
 
-- **Eval bar** at the far left, as tall as the board: X's share of the evaluation, `(eval + 1) / 2`, fills it from the bottom in X's colour, and O's share from the top in O's colour. The evaluation is from X's perspective, as the engine reports it.
+- **Eval bar** at the far left, level with the board's rows: X's share of the evaluation, `(eval + 1) / 2`, fills it from the bottom in X's colour, and O's share from the top in O's colour. The evaluation is from X's perspective, as the engine reports it.
 - **Board** next to it, with row and column labels. X and O have their own colours, and the last move is highlighted. Hovering over a legal empty cell previews the mark of the side to move, in terminals that report mouse motion.
 - **Side panel** on the right:
   - the status line (`X to move`, `X wins`, `O wins`, `Draw`);

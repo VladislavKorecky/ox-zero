@@ -358,3 +358,17 @@ def test_a_failed_analysis_leaves_no_stale_report() -> None:
         assert app.history.moves == ()
 
     run(test, engine=["sh", "-c", script, "crashing-engine"])
+
+
+def test_an_unchanged_position_keeps_its_analysis_running(tmp_path) -> None:
+    log = tmp_path / "requests"
+    # `status` fails, so the shown position never gets a status.
+    script = f'echo "$1" >> {log}; [ "$1" = status ] && exit 1; exec ox-zero "$@"'
+
+    async def test(app, pilot) -> None:
+        await report(app, pilot)
+        await press(app, pilot, "left", "home", "end")
+        await pilot.pause(0.2)
+        assert log.read_text().count("analyse") == 1
+
+    run(test, engine=["sh", "-c", script, "counting-engine"])

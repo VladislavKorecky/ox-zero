@@ -144,8 +144,15 @@ def test_analyse_errors_are_raised() -> None:
     assert error.value.code == "illegal_move"
 
 
-def test_analyse_rejects_reports_of_the_wrong_shape() -> None:
-    line = '{"final": false, "status": "ongoing", "eval": "high"}'
+@pytest.mark.parametrize(
+    "line",
+    [
+        '{"final": false, "status": "ongoing", "eval": "high"}',
+        '{"final": false, "status": "ongoing", "eval": NaN}',
+        '{"final": false, "status": "ongoing", "eval": Infinity}',
+    ],
+)
+def test_analyse_rejects_reports_of_the_wrong_shape(line: str) -> None:
     with pytest.raises(EngineError):
         asyncio.run(collect(answering(line), (), 1))
 

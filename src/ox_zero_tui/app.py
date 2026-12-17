@@ -76,7 +76,7 @@ class OxZeroApp(App):
     def compose(self) -> ComposeResult:
         """The board on the left, the status and move list on the right, keys below."""
         with Horizontal(id="main"):
-            yield EvalBar(BOARD_SIZE + 1)
+            yield EvalBar(BOARD_SIZE)
             yield Board(BOARD_SIZE)
             with Vertical(id="side"):
                 # Plain text: these can carry engine output, which isn't markup.
@@ -88,17 +88,17 @@ class OxZeroApp(App):
 
     def on_mount(self) -> None:
         """Show the starting position."""
-        self.show(self.history)
+        self.load(self.history)
 
     def show(self, history: History) -> None:
-        """Make `history` current, redraw it, and ask for the shown position's status and
-        analysis, which replaces any analysis still running.
+        """Make `history` current, unless it is unchanged, as when stepping back from the
+        start: then the running requests carry on."""
+        if history != self.history:
+            self.load(history)
 
-        An unchanged history with a known status, such as stepping back from the start, is
-        left alone.
-        """
-        if history == self.history and self.status is not None:
-            return
+    def load(self, history: History) -> None:
+        """Make `history` current, redraw it, and ask for the shown position's status and
+        analysis, which replaces any analysis still running."""
         self.history = history
         self.status = None
         self.report = None
@@ -124,6 +124,9 @@ class OxZeroApp(App):
             self.query_one("#status", Static).update(_describe(status))
             self.query_one(Board).set_playable(status.legal, status.to_move)
 
+    # TODO: the search runs as long as the position is shown, and its tree grows by about
+    # 7.5 MB a second, so a TUI left open on one position runs out of memory. A simulation
+    # cap here, or a bounded tree in the engine, would fix it (#37).
     @work(exclusive=True, group="analysis")
     async def run_analysis(self, history: History) -> None:
         """Analyse the shown position until it changes, displaying every report."""

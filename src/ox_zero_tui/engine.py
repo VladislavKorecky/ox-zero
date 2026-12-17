@@ -3,10 +3,12 @@
 import asyncio
 import contextlib
 import json
+import math
 import os
 import signal
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
+from typing import NoReturn
 
 from ox_zero_tui.history import Move
 
@@ -159,19 +161,27 @@ async def _lines(stream: asyncio.StreamReader) -> AsyncIterator[bytes]:
 
 
 async def _kill(process: asyncio.subprocess.Process) -> None:
-    """Kill the process's whole group and wait for the process.
+    """Kill the process's whole group while its leader is unreaped, and wait for the process.
 
-    The group is killed even if its leader has exited, as a wrapper's engine child may
-    outlive it. Its id is the leader's pid, which the system doesn't reuse while any member
-    of the group lives, so the kill can't reach an unrelated process.
+    The group's id is the leader's pid, which can't be reused while the leader is unreaped,
+    so the kill can't reach an unrelated process. Once the leader has been reaped, the group
+    is left alone, as its id may then belong to another process.
+
+    TODO: a wrapper that exits before its engine child leaves the child running until its
+    next write to the abandoned pipe; with the pipe buffer full it blocks there instead.
+    Wrappers such as `uvx` wait for their child, so this needs a wrapper that doesn't. A
+    pidfd (Linux) or keeping the leader unreaped until the group is killed would close it.
 
     SIGKILL rather than the engine's graceful SIGTERM: nobody reads the final answer of a
     replaced request, and a killed process can't block on writing it.
     """
-    # The group may be empty by now. macOS reports a group that holds only the exited, not
-    # yet reaped leader as EPERM rather than ESRCH.
-    with contextlib.suppress(ProcessLookupError, PermissionError):
-        os.killpg(process.pid, signal.SIGKILL)
+    # asyncio reaps in a watcher thread and sets returncode shortly after, so the check can
+    # lag behind the reap by a moment: a small window this accepts.
+    if process.returncode is None:
+        # The group may have ended between the check and the kill. macOS reports a group
+        # that holds only the exited, not yet reaped leader as EPERM rather than ESRCH.
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(process.pid, signal.SIGKILL)
     await asyncio.shield(process.wait())
 
 
@@ -206,7 +216,7 @@ def _final_answer(stdout: str, stderr: str, exit_code: int | None) -> dict:
     _no_answer(stdout, stderr, exit_code)
 
 
-def _no_answer(stdout: str, stderr: str, exit_code: int | None) -> None:
+def _no_answer(stdout: str, stderr: str, exit_code: int | None) -> NoReturn:
     """Raise the error for output without a final answer, quoting its last line."""
     detail = (stderr.strip() or stdout.strip()).splitlines()
     reason = detail[-1] if detail else "no output"
@@ -256,8 +266,8 @@ def _is_move(value: object) -> bool:
 
 
 def _is_number(value: object) -> bool:
-    """Whether a JSON value is a number, which in Python means an int or float but no bool."""
-    return type(value) in (int, float)
+    """Whether a JSON value is a finite number: an int or float but no bool, NaN or infinity."""
+    return type(value) in (int, float) and math.isfinite(value)
 
 
 def _is_move_stat(value: object) -> bool:
