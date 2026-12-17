@@ -12,17 +12,31 @@ It answers whether a change made the engine better: a new algorithm against the 
 
 The match runner is its own top-level package, `ox_zero_match`, started with `python -m ox_zero_match`. It is not part of the shipped distribution.
 
-- **Contestants are commands.** Each engine is a command line, such as a local build or a tagged release run by uv, and the runner talks to it only through the [CLI](cli.md) protocol. That measures each build end to end, and any program that speaks the protocol can play.
+- **Contestants are commands.** Each engine is a command line, such as a local build or an installed release, and the runner talks to it only through the [CLI](cli.md) protocol. That measures each build end to end, and any program that speaks the protocol can play.
 - **The rules come from the game layer.** The runner imports `ox_zero.game` to check every move and decide when a game ends. Asking `ox-zero status` instead would trust a build of the program being tested.
 
 ## Usage
 
+Install each version to be compared once, in an environment of its own:
+
+```
+for v in v0.1.0 v0.2.0; do
+  uv venv ~/.cache/ox-zero/$v
+  uv pip install --python ~/.cache/ox-zero/$v/bin/python \
+    git+https://github.com/VladislavKorecky/ox-zero@$v
+done
+```
+
+Then pass the installed commands to the runner:
+
 ```
 uv run python -m ox_zero_match \
-  --engine-a "uvx --from git+https://github.com/VladislavKorecky/ox-zero@v0.2.0 ox-zero" \
-  --engine-b "uvx --from git+https://github.com/VladislavKorecky/ox-zero@v0.1.0 ox-zero" \
+  --engine-a ~/.cache/ox-zero/v0.2.0/bin/ox-zero \
+  --engine-b ~/.cache/ox-zero/v0.1.0/bin/ox-zero \
   --pairs 100
 ```
+
+Don't run the engines through `uvx --from git+…`. Every move starts the engine's command again, and `uvx` adds about a second each time, against less than 0.1 s for an installed engine. With short time limits, that overhead takes up most of the match.
 
 | Flag | Meaning | Default |
 |---|---|---|
@@ -47,7 +61,7 @@ At the end, including after an abort, a summary goes to stdout:
 
 ```
 A        ox-zero 0.3.0  (ox-zero)
-B        unknown  (uvx --from git+https://github.com/VladislavKorecky/ox-zero@v0.2.0 ox-zero)
+B        unknown  (/home/me/.cache/ox-zero/v0.2.0/bin/ox-zero)
 
 Games    200 (100 pairs), 1000 ms per move
 A        118 wins, 9 draws, 73 losses  (score 0.613)
@@ -91,7 +105,7 @@ The first line describes the match:
 
 ```
 {"type": "match", "started": "2026-12-16T12:58:56+00:00",
- "engines": {"A": {"command": ["uvx", …], "version": "ox-zero 0.3.0"}, "B": {…}},
+ "engines": {"A": {"command": ["ox-zero"], "version": "ox-zero 0.3.0"}, "B": {…}},
  "runner": {"commit": "18e2181…", "dirty": false},
  "budget": {"time": 1000}, "seed": 1, "pairs": 100}
 ```
