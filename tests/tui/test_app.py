@@ -4,9 +4,11 @@ Expected behaviour comes from docs/design/tui.md.
 """
 
 import asyncio
+import time
 
 from ox_zero_tui.app import OxZeroApp
 from ox_zero_tui.board import Board
+from ox_zero_tui.eval_bar import EvalBar
 from ox_zero_tui.move_list import MoveList
 
 
@@ -23,9 +25,27 @@ def run(test, engine: list[str] | None = None) -> None:
 
 
 async def settle(app, pilot) -> None:
-    """Wait until the engine has answered and the screen has redrawn."""
-    await app.workers.wait_for_complete()
+    """Wait until the engine has answered `status` and the screen has redrawn.
+
+    The analysis runs until it is replaced, so it isn't waited for.
+    """
+    # Not wait_for_complete, which waits for every worker when given none.
+    await asyncio.gather(*(w.wait() for w in app.workers if w.group == "status"))
     await pilot.pause()
+
+
+async def until(pilot, condition, timeout: float = 10) -> None:
+    """Wait until `condition()` holds, failing after `timeout` seconds."""
+    deadline = time.monotonic() + timeout
+    while not condition():
+        assert time.monotonic() < deadline, "timed out"
+        await pilot.pause(0.05)
+
+
+async def report(app, pilot):
+    """Wait for an analysis report on the shown position and return it."""
+    await until(pilot, lambda: app.report is not None)
+    return app.report
 
 
 async def click(app, pilot, cell: tuple[int, int]) -> None:
@@ -145,14 +165,14 @@ def test_clicking_a_move_in_the_list_jumps_there() -> None:
 
 def test_stepping_past_either_end_asks_the_engine_nothing(tmp_path) -> None:
     log = tmp_path / "requests"
-    engine = ["sh", "-c", f'echo request >> {log}; exec ox-zero "$@"', "counting-engine"]
+    engine = ["sh", "-c", f'echo "$1" >> {log}; exec ox-zero "$@"', "counting-engine"]
 
     async def test(app, pilot) -> None:
         await press(app, pilot, "left")
-        assert log.read_text().count("request") == 1
+        assert log.read_text().count("status") == 1
         await click(app, pilot, (5, 5))
         await press(app, pilot, "right")
-        assert log.read_text().count("request") == 2
+        assert log.read_text().count("status") == 2
         assert status_text(app) == "O to move"
 
     run(test, engine=engine)
@@ -231,3 +251,89 @@ def test_the_preview_is_drawn_and_follows_the_shown_position() -> None:
         assert board.render_cell((4, 4), board.preview) == (" X ", "dim on #3a3f4b")
 
     run(test)
+
+
+# --- Analysis ------------------------------------------------------------------------------
+
+
+def panel_text(app) -> str:
+    return str(app.query_one("#analysis").content)
+
+
+def test_the_analysis_panel_shows_the_engines_thoughts() -> None:
+    async def test(app, pilot) -> None:
+        shown = await report(app, pilot)
+        await pilot.pause()
+        text = panel_text(app)
+        assert f"{shown.eval:+.2f}" in text
+        best = shown.moves[0]
+        assert f"{best.move[0]},{best.move[1]}" in text
+        assert f"{best.prob:.1%}" in text
+        assert app.query_one(EvalBar).eval == shown.eval
+
+    run(test)
+
+
+def test_changing_the_position_restarts_the_analysis() -> None:
+    async def test(app, pilot) -> None:
+        assert len((await report(app, pilot)).moves) == 144
+        await click(app, pilot, (5, 5))
+        assert len((await report(app, pilot)).moves) == 143
+        await press(app, pilot, "left")
+        assert len((await report(app, pilot)).moves) == 144
+
+    run(test)
+
+
+def test_space_plays_the_engines_best_move() -> None:
+    async def test(app, pilot) -> None:
+        await click(app, pilot, (5, 5))
+        await report(app, pilot)
+        await pilot.press("space")
+        best = app.history.moves[-1]
+        await settle(app, pilot)
+        assert len(app.history.moves) == 2
+        assert app.query_one(Board).marks[best] == "o"
+
+    run(test)
+
+
+def test_a_finished_game_shows_its_exact_eval_and_space_does_nothing() -> None:
+    async def test(app, pilot) -> None:
+        for cell in [(5, 5), (5, 6), (5, 7)]:
+            await click(app, pilot, cell)
+        assert (await report(app, pilot)).eval == 1.0
+        await pilot.pause()
+        assert "+1.00" in panel_text(app)
+        await press(app, pilot, "space")
+        assert len(app.history.moves) == 3
+
+    run(test)
+
+
+def test_hiding_the_analysis_keeps_the_engine_running() -> None:
+    async def test(app, pilot) -> None:
+        sims = (await report(app, pilot)).sims
+        await press(app, pilot, "h")
+        assert not app.query_one("#analysis").visible
+        assert not app.query_one(EvalBar).visible
+        await until(pilot, lambda: app.report.sims > sims)
+        await press(app, pilot, "h")
+        assert app.query_one("#analysis").visible
+        assert app.query_one(EvalBar).visible
+
+    run(test)
+
+
+def test_an_analysis_failure_is_shown_in_the_panel() -> None:
+    # Answers `status`, fails `analyse`.
+    script = (
+        "if [ \"$1\" = analyse ]; then echo 'analysis [/b] broke' >&2; exit 1; fi; "
+        'exec ox-zero "$@"'
+    )
+
+    async def test(app, pilot) -> None:
+        await until(pilot, lambda: "Engine error" in panel_text(app))
+        assert "[/b]" in panel_text(app)
+
+    run(test, engine=["sh", "-c", script, "half-broken-engine"])
