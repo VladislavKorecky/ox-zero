@@ -5,7 +5,7 @@ A tool that plays two engine builds against each other and measures which one is
 It answers whether a change made the engine better: a new algorithm against the old one (MCTS against random), a training checkpoint against the previous one, or any change that might quietly make it weaker. Strength is measured by playing many games from varied openings and reporting, from engine A's point of view:
 
 - **Elo difference with a 95% confidence interval:** the main answer. If the interval excludes 0, one engine is measurably stronger, and the sign says which. See [statistics](#statistics).
-- **Wins, draws and losses**, the **score** (mean points per game: 1 for a win, ½ for a draw) and how many pairs of games ended at each point total.
+- **Wins, draws and losses** and the **score** (mean points per game: 1 for a win, ½ for a draw).
 - **A record** of every game, enough to reproduce and inspect any result.
 
 ## Boundary
@@ -33,7 +33,33 @@ uv run python -m ox_zero_match \
 | `--seed INT` | Match seed, at least 0. | random |
 | `--out PATH` | Record file. It must not exist yet, so no record is ever overwritten. | `matches/<UTC time>.jsonl` |
 
-Results are reported from engine A's point of view. Progress goes to stderr, one line per finished game with an estimate of the time left, and the summary to stdout.
+## Output
+
+Results are reported from engine A's point of view.
+
+While the match runs, a progress line on stderr is redrawn after every game. It shows a bar, the games played, A's wins–draws–losses, the Elo difference so far and an estimate of the time left, from the average game so far. It is drawn only when stderr is a terminal, so a log of the run stays clean.
+
+```
+[███████░░░░░░░░░░░░░]  74/200 games  A 41–5–28  Elo +62  ~18m left
+```
+
+At the end, including after an abort, a summary goes to stdout:
+
+```
+A        ox-zero 0.3.0  (ox-zero)
+B        unknown  (uvx --from git+https://github.com/VladislavKorecky/ox-zero@v0.2.0 ox-zero)
+
+Games    200 (100 pairs), 1000 ms per move
+A        118 wins, 9 draws, 73 losses  (score 0.613)
+Elo      +79.8   95% interval +40.1 … +121.5
+Verdict  A is stronger
+
+Record   matches/20261217T143000Z.jsonl
+```
+
+- Each engine is shown with what its `--version` printed (`unknown` without it) and its command.
+- An unfinished match shows `Games 37 of 200`.
+- The **verdict** reads the 95% interval: `A is stronger` when it lies above 0, `B is stronger` when below, `no clear difference` when it contains 0, and `too few pairs to tell` before there is an interval.
 
 ## Games
 
@@ -56,8 +82,6 @@ Each pair of games is one sample, because both games share an opening (the penta
 - **95% interval:** `score ± 1.96 · s / √pairs`, where `s` is the sample standard deviation of the pair scores, with both ends mapped to Elo. Ends at or past a score of 0 or 1 are ±∞. It needs at least two pairs. When every pair has the same score, the interval has zero width: on those openings the engines played identically. With few pairs that says little, so read it together with the number of pairs.
 
 Counting pairs rather than games keeps the opening's own bias out of the noise. When an opening favours X, both engines win it as X. Per game that looks like a win and a loss. Per pair, it is one even result.
-
-The summary also lists W/D/L per game and the number of pairs at each point total.
 
 ## Records
 

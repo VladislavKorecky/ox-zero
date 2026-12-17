@@ -2,14 +2,13 @@
 
 import argparse
 import json
-import math
 import random
 import secrets
 import shlex
 import subprocess
 import sys
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TextIO
 
@@ -17,7 +16,8 @@ from ox_zero.game import SCORE_FOR_X, to_row_col
 from ox_zero_match.engines import Budget, Engine, EngineError, engine_version
 from ox_zero_match.games import BOARD_SIZE, Game, play_match
 from ox_zero_match.openings import draw_openings
-from ox_zero_match.stats import Summary, summarise
+from ox_zero_match.report import progress_line, summary_text
+from ox_zero_match.stats import summarise
 
 DEFAULT_TIME_MS = 1000
 
@@ -51,6 +51,7 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as error:
         parser.error(f"--out: {error}")
 
+    versions = {name: engine["version"] for name, engine in header["engines"].items()}
     scores: list[float] = []  # A's score in each finished game
     started = time.monotonic()
     with records:
@@ -59,13 +60,18 @@ def main(argv: list[str] | None = None) -> int:
             for number, game in enumerate(play_match(a, b, openings, game_seeds)):
                 _write(records, _game_record(game, number // 2))
                 scores.append(_score_for_a(game))
-                _progress(number + 1, 2 * args.pairs, game, started)
+                elapsed = time.monotonic() - started
+                _show_progress(
+                    progress_line(len(scores), 2 * args.pairs, summarise(scores), elapsed)
+                )
         except (EngineError, OSError, KeyboardInterrupt) as error:
+            _end_progress()
             stopped = "interrupted" if isinstance(error, KeyboardInterrupt) else str(error)
             print(f"match aborted: {stopped}", file=sys.stderr)
-            _report(a, b, summarise(scores), out, sys.stdout)
+            print(summary_text(a, b, versions, summarise(scores), args.pairs, out))
             return 130 if isinstance(error, KeyboardInterrupt) else 1
-    _report(a, b, summarise(scores), out, sys.stdout)
+    _end_progress()
+    print(summary_text(a, b, versions, summarise(scores), args.pairs, out))
     return 0
 
 
@@ -184,35 +190,15 @@ def _write(records: TextIO, record: dict) -> None:
     records.flush()
 
 
-def _progress(done: int, total: int, game: Game, started: float) -> None:
-    """Report a finished game on stderr, with an estimate of the time left."""
-    left = (time.monotonic() - started) / done * (total - done)
-    print(
-        f"game {done}/{total}: {game.x} (X) vs {game.o} (O), {game.result.value}, "
-        f"about {timedelta(seconds=round(left))} left",
-        file=sys.stderr,
-    )
+def _show_progress(line: str) -> None:
+    """Redraw the progress line on stderr, only when stderr is a terminal."""
+    if sys.stderr.isatty():
+        sys.stderr.write("\r" + line + "\033[K")  # \033[K clears what a longer line left
+        sys.stderr.flush()
 
 
-def _report(a: Engine, b: Engine, summary: Summary, out: Path, to: TextIO) -> None:
-    """Print the match result from A's point of view."""
-    lines = [f"A: {shlex.join(a.command)}", f"B: {shlex.join(b.command)}"]
-    lines.append(f"A won {summary.wins}, drew {summary.draws}, lost {summary.losses}")
-    lines.append(
-        "pairs by A's points (0, ½, 1, 1½, 2): " + ", ".join(map(str, summary.pentanomial))
-    )
-    if summary.score is not None:
-        lines.append(f"A's score {summary.score:.3f}, Elo {_elo(summary.elo)}")
-    if summary.elo_interval is not None:
-        low, high = summary.elo_interval
-        lines.append(f"95% interval {_elo(low)} … {_elo(high)}")
-    lines.append(f"record {out}")
-    print("\n".join(lines), file=to)
-
-
-def _elo(value: float) -> str:
-    """An Elo difference, signed, with infinities spelled out."""
-    if math.isinf(value):
-        return "+∞" if value > 0 else "−∞"
-    # Adding 0.0 turns the −0.0 of an even score into 0.0, so it prints as +0.0.
-    return f"{value + 0.0:+.1f}".replace("-", "−")
+def _end_progress() -> None:
+    """Move past the progress line, so what follows starts on a fresh line."""
+    if sys.stderr.isatty():
+        sys.stderr.write("\n")
+        sys.stderr.flush()

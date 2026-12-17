@@ -13,7 +13,6 @@ def test_mixed_pairs() -> None:
     # variance .0625, standard error .25/√4 = .125, interval .625 ± .245 = .380 … .870.
     summary = summarise([1, 0.5, 1, 0.5, 0, 0.5, 1, 0.5])
     assert (summary.wins, summary.draws, summary.losses) == (3, 4, 1)
-    assert summary.pentanomial == (0, 1, 0, 3, 0)
     assert summary.score == pytest.approx(0.625)
     assert summary.elo == pytest.approx(88.74, abs=0.01)  # −400·log10(1/.625 − 1)
     assert summary.elo_interval == pytest.approx((-85.04, 330.23), abs=0.01)
@@ -22,7 +21,6 @@ def test_mixed_pairs() -> None:
 def test_pairs_that_all_split_give_a_zero_width_interval() -> None:
     summary = summarise([1, 0] * 100)
     assert (summary.wins, summary.draws, summary.losses) == (100, 0, 100)
-    assert summary.pentanomial == (0, 0, 100, 0, 0)
     assert summary.elo == pytest.approx(0)
     assert summary.elo_interval == pytest.approx((0, 0))
 
@@ -54,5 +52,4 @@ def test_no_pairs_has_no_score() -> None:
 def test_a_game_without_its_pair_counts_only_in_the_tally() -> None:
     summary = summarise([1, 0.5, 1, 0.5, 0])
     assert (summary.wins, summary.draws, summary.losses) == (2, 2, 1)
-    assert summary.pentanomial == (0, 0, 0, 2, 0)
     assert summary.score == pytest.approx(0.75)

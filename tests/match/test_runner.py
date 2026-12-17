@@ -1,7 +1,6 @@
 """The match runner end to end, with fake engines (docs/design/match-runner.md)."""
 
 import json
-import math
 import sys
 from pathlib import Path
 
@@ -41,7 +40,7 @@ def test_records_the_match_and_every_game(tmp_path, capsys) -> None:
         assert game["moves"][:2] == game["opening"]
         assert len(game["seeds"]) == len(game["moves"]) - 2
         assert game["result"] in ("x_wins", "o_wins", "draw")
-    assert "Elo" in out
+    assert "Verdict" in out
 
 
 def test_the_seed_reproduces_openings_and_seeds(tmp_path, capsys) -> None:
@@ -114,15 +113,6 @@ def test_bad_seeds_and_record_paths_are_usage_errors(tmp_path) -> None:
             assert exit_.code == 2
         else:
             raise AssertionError(f"expected a usage error for {extra}")
-
-
-def test_elo_is_signed_with_a_true_minus_and_an_even_score_is_plus_zero() -> None:
-    from ox_zero_match.runner import _elo
-
-    assert _elo(-0.0) == "+0.0"
-    assert _elo(-115.24) == "−115.2"
-    assert _elo(88.74) == "+88.7"
-    assert (_elo(math.inf), _elo(-math.inf)) == ("+∞", "−∞")
 
 
 def test_a_record_that_cannot_be_written_aborts_with_1(tmp_path, capsys, monkeypatch) -> None:
