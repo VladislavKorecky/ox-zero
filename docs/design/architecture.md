@@ -29,7 +29,8 @@ Commands that need only the game layer (such as `status`) must not import PyTorc
 
 Tools around the engine are sibling modules in the same repository:
 
-- The **match runner** and the **TUI** talk to the engine only through the `ox-zero` command, so they exercise the real build.
+- The **TUI** talks to the engine only through the `ox-zero` command, so it exercises the real build.
+- The **match runner** runs the contestants only through their commands, so it measures the real builds, and takes the rules from the game layer, so no build referees its own games.
 - **Training** uses the game layer and the AlphaZero implementation's internals (network, encoding, search statistics) directly, because self-play needs them and the CLI doesn't expose them.
 
 ## AI interface
