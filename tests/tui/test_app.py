@@ -395,7 +395,8 @@ def test_a_new_game_retries_a_failed_start(tmp_path) -> None:
 
 def test_the_header_names_the_engine_build() -> None:
     async def test(app, pilot) -> None:
-        await until(pilot, lambda: app.sub_title != "")
+        assert app.title == "ox-zero-tui"
+        await until(pilot, lambda: app.sub_title != "…")
         assert app.sub_title == f"ox-zero {metadata.version('ox-zero')}"
 
     run(test)
@@ -406,7 +407,7 @@ def test_a_build_without_a_version_is_named_unknown() -> None:
     script = '[ "$1" = --version ] && exit 2; exec ox-zero "$@"'
 
     async def test(app, pilot) -> None:
-        await until(pilot, lambda: app.sub_title != "")
+        await until(pilot, lambda: app.sub_title != "…")
         assert app.sub_title == "version unknown"
 
     run(test, engine=["sh", "-c", script, "old-build"])

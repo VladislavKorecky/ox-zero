@@ -193,6 +193,11 @@ def test_version_is_what_the_engine_prints() -> None:
     assert asyncio.run(ENGINE.version()) == f"ox-zero {metadata.version('ox-zero')}"
 
 
+def test_only_the_last_line_is_the_version() -> None:
+    engine = EngineClient(["sh", "-c", "echo building...; echo; echo 'ox-zero 9.9.9'", "noisy"])
+    assert asyncio.run(engine.version()) == "ox-zero 9.9.9"
+
+
 @pytest.mark.parametrize(
     "command",
     [

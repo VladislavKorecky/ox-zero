@@ -42,7 +42,7 @@ Every request is a fresh `ox-zero` process, as the [CLI](cli.md) prescribes. Eac
 
 One screen:
 
-- **Header** naming the engine build: what its `--version` prints, such as `ox-zero 0.3.0`, or `version unknown` for builds without the flag.
+- **Header** naming the engine build: the last line its `--version` prints, such as `ox-zero 0.3.0`, `…` until it answers, or `version unknown` for builds without the flag.
 - **Eval bar** at the far left, level with the board's rows: X's share of the evaluation, `(eval + 1) / 2`, fills it from the bottom in X's colour, and O's share from the top in O's colour. While there is no evaluation, the bar is dimmed. The evaluation is from X's perspective, as the engine reports it.
 - **Board** next to it, with row and column labels. X and O have their own colours, and the last move is highlighted. Hovering over a legal empty cell previews the mark of the side to move, in terminals that report mouse motion.
 - **Side panel** on the right:

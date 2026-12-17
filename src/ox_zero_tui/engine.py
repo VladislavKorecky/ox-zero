@@ -83,8 +83,8 @@ class EngineClient:
     command: list[str]
 
     async def version(self) -> str | None:
-        """What the engine's `--version` prints, or None if it fails or prints nothing, as
-        builds before the flag existed do."""
+        """The last line the engine's `--version` prints, skipping any wrapper output before
+        it, or None if it fails or prints nothing, as builds before the flag existed do."""
         try:
             process = await self._start([*self.command, "--version"])
         except EngineError:
@@ -93,8 +93,8 @@ class EngineClient:
             stdout, _ = await process.communicate()
         finally:
             await _kill(process)
-        text = stdout.decode(errors="replace").strip()
-        return text if process.returncode == 0 and text else None
+        lines = stdout.decode(errors="replace").strip().splitlines()
+        return lines[-1].strip() if process.returncode == 0 and lines else None
 
     async def status(self, moves: tuple[Move, ...]) -> Status:
         """Ask for the status of the position reached by playing `moves` on the empty board."""

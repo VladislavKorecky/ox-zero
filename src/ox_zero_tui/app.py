@@ -27,7 +27,7 @@ class OxZeroApp(App):
     ignored. Hiding the analysis only hides it; the engine keeps searching.
     """
 
-    TITLE = "ox-zero"
+    TITLE = "ox-zero-tui"
     CSS = """
     #main {
         height: 1fr;
@@ -94,12 +94,17 @@ class OxZeroApp(App):
     def on_mount(self) -> None:
         """Show the starting position and name the engine build in the header."""
         self.load(self.history)
+        self.sub_title = "…"
         self.show_version()
 
     @work(group="version")
     async def show_version(self) -> None:
         """Show the engine's version as the header's subtitle."""
-        self.sub_title = await self.engine.version() or "version unknown"
+        try:
+            version = await self.engine.version()
+        except Exception:  # the version is only a label, so its failure mustn't end the app
+            version = None
+        self.sub_title = version or "version unknown"
 
     def show(self, history: History) -> None:
         """Make `history` current, unless it is unchanged, as when stepping back from the
