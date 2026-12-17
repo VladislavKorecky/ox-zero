@@ -17,6 +17,10 @@ LINE_LIMIT = 1 << 20
 is about 10 KB, above asyncio's default of 64 KiB only for boards over 30×30 or so."""
 
 
+STDERR_WAIT = 1.0
+"""Seconds to wait for the rest of stderr after the engine has exited without an answer."""
+
+
 class EngineError(Exception):
     """The engine answered with an error, or could not be run or understood."""
 
@@ -123,7 +127,13 @@ class EngineClient:
                 if answer["final"] is True:
                     return
             await process.wait()
-            _no_answer("".join(output), (await stderr).decode(errors="replace"), process.returncode)
+            # A process left in the group, such as a wrapper's engine child, can hold stderr
+            # open, so the error doesn't wait for it for long.
+            try:
+                detail = await asyncio.wait_for(asyncio.shield(stderr), STDERR_WAIT)
+            except TimeoutError:
+                detail = b""
+            _no_answer("".join(output), detail.decode(errors="replace"), process.returncode)
         finally:
             stderr.cancel()
             await _kill(process)

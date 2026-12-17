@@ -72,6 +72,9 @@ class OxZeroApp(App):
         self.status: Status | None = None
         self.report: Report | None = None
         """The latest analysis report on the shown position."""
+        self.status_failed = False
+        self.analysis_failed = False
+        """Whether the shown position's requests failed, so showing it again retries them."""
 
     def compose(self) -> ComposeResult:
         """The board on the left, the status and move list on the right, keys below."""
@@ -92,14 +95,27 @@ class OxZeroApp(App):
 
     def show(self, history: History) -> None:
         """Make `history` current, unless it is unchanged, as when stepping back from the
-        start: then the running requests carry on."""
+        start: then the running requests carry on, and only failed ones are retried.
+
+        Retries use the current history object, as workers check identity for staleness."""
         if history != self.history:
             self.load(history)
+            return
+        if self.status_failed:
+            self.status_failed = False
+            self.query_one("#status", Static).update("…")
+            self.fetch_status(self.history)
+        if self.analysis_failed:
+            self.analysis_failed = False
+            self.query_one("#analysis", Static).update("…")
+            self.run_analysis(self.history)
 
     def load(self, history: History) -> None:
         """Make `history` current, redraw it, and ask for the shown position's status and
         analysis, which replaces any analysis still running."""
         self.history = history
+        self.status_failed = False
+        self.analysis_failed = False
         self.status = None
         self.report = None
         self.query_one(EvalBar).show(None)
@@ -117,6 +133,7 @@ class OxZeroApp(App):
             status = await self.engine.status(history.shown)
         except EngineError as error:
             if history is self.history:
+                self.status_failed = True
                 self.query_one("#status", Static).update(f"Engine error\n{error}")
             return
         if history is self.history:
@@ -142,6 +159,7 @@ class OxZeroApp(App):
             await self.engine.analyse(history.shown, on_report)
         except EngineError as error:
             if history is self.history:
+                self.analysis_failed = True
                 # The failed search's last report no longer stands.
                 self.report = None
                 self.query_one(EvalBar).show(None)

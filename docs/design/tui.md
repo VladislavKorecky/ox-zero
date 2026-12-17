@@ -6,7 +6,7 @@ A terminal interface to the engine, built with [Textual](https://textual.textual
 
 The TUI is its own top-level package, `ox_zero_tui`, shipped in the same distribution as the engine. It talks to the engine only by running `ox-zero` commands and reading their JSON answers (see [CLI](cli.md)), and never imports `ox_zero`. That keeps it movable to a repository of its own, and makes it the first real user of the CLI protocol: anything awkward it runs into is a protocol issue.
 
-Textual is an optional dependency, behind the `tui` extra, so installing the engine alone doesn't pull it in. Installing the extra adds the `ox-zero-tui` command; `python -m ox_zero_tui` starts the same app.
+Textual is an optional dependency, behind the `tui` extra, so installing the engine alone doesn't pull it in. The engine installs an `ox-zero-tui` command, which starts the app if the extra is installed and otherwise says how to install it; `python -m ox_zero_tui` does the same.
 
 ```
 uv tool install "ox-zero[tui] @ <wheel URL>"
@@ -33,7 +33,7 @@ Every request is a fresh `ox-zero` process, as the [CLI](cli.md) prescribes. Eac
 
 One screen:
 
-- **Eval bar** at the far left, level with the board's rows: X's share of the evaluation, `(eval + 1) / 2`, fills it from the bottom in X's colour, and O's share from the top in O's colour. The evaluation is from X's perspective, as the engine reports it.
+- **Eval bar** at the far left, level with the board's rows: X's share of the evaluation, `(eval + 1) / 2`, fills it from the bottom in X's colour, and O's share from the top in O's colour. While there is no evaluation, the bar is dimmed. The evaluation is from X's perspective, as the engine reports it.
 - **Board** next to it, with row and column labels. X and O have their own colours, and the last move is highlighted. Hovering over a legal empty cell previews the mark of the side to move, in terminals that report mouse motion.
 - **Side panel** on the right:
   - the status line (`X to move`, `X wins`, `O wins`, `Draw`);
@@ -51,7 +51,7 @@ Hiding the analysis hides the eval bar and the analysis panel, but keeps their s
 | Click a move or `start` in the list | Show the position after that move. |
 | `←` / `→` | Step one move back or forward. |
 | `Home` / `End` | Show the start or the position after the last move. |
-| `Space` | Play the engine's current best move. Against the engine, pressing it on the engine's turn decides how long the engine thinks. |
+| `Space` | Play the engine's current best move. With the analysis hidden, this is how the engine plays its turns: the longer it is shown a position before `Space`, the longer it has searched. |
 | `h` | Hide the analysis, or show it again. |
 | `n` | New game. |
 | `q` | Quit. |

@@ -372,3 +372,18 @@ def test_an_unchanged_position_keeps_its_analysis_running(tmp_path) -> None:
         assert log.read_text().count("analyse") == 1
 
     run(test, engine=["sh", "-c", script, "counting-engine"])
+
+
+def test_a_new_game_retries_a_failed_start(tmp_path) -> None:
+    flag = tmp_path / "failed-once"
+    # `status` fails the first time only.
+    script = (
+        f'if [ "$1" = status ] && [ ! -e {flag} ]; then touch {flag}; exit 1; fi; exec ox-zero "$@"'
+    )
+
+    async def test(app, pilot) -> None:
+        assert status_text(app).startswith("Engine error")
+        await press(app, pilot, "n")
+        assert status_text(app) == "X to move"
+
+    run(test, engine=["sh", "-c", script, "flaky-engine"])

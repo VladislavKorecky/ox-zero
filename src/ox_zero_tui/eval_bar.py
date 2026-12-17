@@ -46,11 +46,13 @@ class EvalBar(Widget):
         return self.bar_height
 
     def render(self) -> Text:
-        """Draw O's share in O's colour above X's share in X's colour."""
+        """Draw O's share in O's colour above X's share in X's colour, dimmed while there is
+        no evaluation, so waiting doesn't look like an even position."""
         height = self.bar_height
         x = x_rows(self.eval, height)
         text = Text()
         for row in range(height):
             mark = "x" if row >= height - x else "o"
-            text.append("█" * WIDTH + ("\n" if row < height - 1 else ""), MARK_STYLES[mark])
+            style = MARK_STYLES[mark] + (" dim" if self.eval is None else "")
+            text.append("█" * WIDTH + ("\n" if row < height - 1 else ""), style)
         return text
