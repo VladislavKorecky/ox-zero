@@ -5,6 +5,8 @@ from ox_zero_tui.history import Move
 
 TOP_MOVES = 5
 """How many of the most visited moves the panel lists."""
+LINE_MOVES = 8
+"""How many moves of the expected line the panel shows, about what fits in three rows."""
 
 
 def describe(report: Report) -> str:
@@ -20,7 +22,10 @@ def describe(report: Report) -> str:
         lines.append("")
         lines += [f"{_format(stat.move):<7}{stat.prob:>6.1%}" for stat in report.moves[:TOP_MOVES]]
     if report.line:
-        lines += ["", "line " + " ".join(_format(move) for move in report.line)]
+        shown = [_format(move) for move in report.line[:LINE_MOVES]]
+        if len(report.line) > LINE_MOVES:
+            shown.append("…")
+        lines += ["", "line " + " ".join(shown)]
     return "\n".join(lines)
 
 

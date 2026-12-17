@@ -139,6 +139,9 @@ class OxZeroApp(App):
             await self.engine.analyse(history.shown, on_report)
         except EngineError as error:
             if history is self.history:
+                # The failed search's last report no longer stands.
+                self.report = None
+                self.query_one(EvalBar).show(None)
                 self.query_one("#analysis", Static).update(f"Engine error\n{error}")
 
     def on_board_clicked(self, event: Board.Clicked) -> None:

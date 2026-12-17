@@ -37,11 +37,11 @@ One screen:
 - **Board** next to it, with row and column labels. X and O have their own colours, and the last move is highlighted. Hovering over a legal empty cell previews the mark of the side to move, in terminals that report mouse motion.
 - **Side panel** on the right:
   - the status line (`X to move`, `X wins`, `O wins`, `Draw`);
-  - the analysis: the evaluation, the simulations and seconds searched, the five most visited moves with their share of the visits, and the expected line of play;
+  - the analysis: the evaluation, the simulations and seconds searched, the five most visited moves with their share of the visits, and the start of the expected line of play;
   - the move list as numbered pairs, X's move then O's, under a `start` line. The shown position is highlighted.
+- **Footer** with the key bindings.
 
 Hiding the analysis hides the eval bar and the analysis panel, but keeps their space, so nothing else moves. The search keeps running while they're hidden.
-- **Footer** with the key bindings.
 
 ## Controls
 

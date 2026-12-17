@@ -5,7 +5,7 @@ import contextlib
 import json
 import os
 import signal
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 
 from ox_zero_tui.history import Move
@@ -110,7 +110,7 @@ class EngineClient:
         stderr = asyncio.create_task(process.stderr.read())
         output: list[str] = []
         try:
-            async for raw in process.stdout:
+            async for raw in _lines(process.stdout):
                 line = raw.decode(errors="replace")
                 output.append(line)
                 answer = _parse(line)
@@ -146,17 +146,32 @@ class EngineClient:
             raise EngineError("not_started", f"cannot run {argv[0]!r}: {error}") from error
 
 
+async def _lines(stream: asyncio.StreamReader) -> AsyncIterator[bytes]:
+    """The stream's lines, raising `bad_answer` for one longer than `LINE_LIMIT`."""
+    while True:
+        try:
+            line = await stream.readline()
+        except ValueError as error:  # asyncio's error for a line over the limit
+            raise EngineError("bad_answer", f"an output line is over {LINE_LIMIT} bytes") from error
+        if not line:
+            return
+        yield line
+
+
 async def _kill(process: asyncio.subprocess.Process) -> None:
-    """Kill the process's whole group, unless it has exited, and wait for the process.
+    """Kill the process's whole group and wait for the process.
+
+    The group is killed even if its leader has exited, as a wrapper's engine child may
+    outlive it. Its id is the leader's pid, which the system doesn't reuse while any member
+    of the group lives, so the kill can't reach an unrelated process.
 
     SIGKILL rather than the engine's graceful SIGTERM: nobody reads the final answer of a
     replaced request, and a killed process can't block on writing it.
     """
-    if process.returncode is None:
-        # The group may have ended between the check and the kill. macOS reports a group that
-        # holds only the exited, not yet reaped leader as EPERM rather than ESRCH.
-        with contextlib.suppress(ProcessLookupError, PermissionError):
-            os.killpg(process.pid, signal.SIGKILL)
+    # The group may be empty by now. macOS reports a group that holds only the exited, not
+    # yet reaped leader as EPERM rather than ESRCH.
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(process.pid, signal.SIGKILL)
     await asyncio.shield(process.wait())
 
 

@@ -168,3 +168,9 @@ def _alive(pid: int) -> bool:
     except ProcessLookupError:
         return False
     return True
+
+
+def test_an_output_line_over_the_limit_is_an_engine_error() -> None:
+    engine = EngineClient(["sh", "-c", "head -c 2000000 /dev/zero | tr '\\0' x; echo", "huge"])
+    with pytest.raises(EngineError):
+        asyncio.run(collect(engine, (), 1))

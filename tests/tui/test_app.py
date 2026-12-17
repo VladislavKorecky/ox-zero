@@ -337,3 +337,24 @@ def test_an_analysis_failure_is_shown_in_the_panel() -> None:
         assert "[/b]" in panel_text(app)
 
     run(test, engine=["sh", "-c", script, "half-broken-engine"])
+
+
+def test_a_failed_analysis_leaves_no_stale_report() -> None:
+    # One progress report on the empty board, then a crash.
+    progress = (
+        '{"final": false, "status": "ongoing", "eval": 0.5, "best": [5, 5], "line": [[5, 5]], '
+        '"sims": 10, "time": 100, "moves": [{"move": [5, 5], "prob": 1.0, "visits": 10}]}'
+    )
+    script = (
+        f"if [ \"$1\" = analyse ]; then printf '%s\\n' '{progress}'; sleep 0.3; exit 1; fi; "
+        'exec ox-zero "$@"'
+    )
+
+    async def test(app, pilot) -> None:
+        await until(pilot, lambda: "Engine error" in panel_text(app))
+        assert app.report is None
+        assert app.query_one(EvalBar).eval is None
+        await press(app, pilot, "space")
+        assert app.history.moves == ()
+
+    run(test, engine=["sh", "-c", script, "crashing-engine"])
