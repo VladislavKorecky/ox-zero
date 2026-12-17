@@ -2,14 +2,14 @@
 
 import argparse
 import json
-import math
+import os
 import random
 import secrets
 import shlex
 import subprocess
 import sys
 import time
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TextIO
 
@@ -17,7 +17,8 @@ from ox_zero.game import SCORE_FOR_X, to_row_col
 from ox_zero_match.engines import Budget, Engine, EngineError, engine_version
 from ox_zero_match.games import BOARD_SIZE, Game, play_match
 from ox_zero_match.openings import draw_openings
-from ox_zero_match.stats import Summary, summarise
+from ox_zero_match.report import progress_line, summary_text
+from ox_zero_match.stats import summarise
 
 DEFAULT_TIME_MS = 1000
 
@@ -27,7 +28,8 @@ def main(argv: list[str] | None = None) -> int:
     record can't be written, and 130 when it is interrupted."""
     parser = _parser()
     args = parser.parse_args(argv)
-    budget = Budget("--sims", args.sims) if args.sims is not None else Budget("--time", args.time)
+    no_limit = args.time is None and args.sims is None
+    budget = Budget(DEFAULT_TIME_MS if no_limit else args.time, args.sims)
     a = Engine("A", _command(parser, "--engine-a", args.engine_a), budget)
     b = Engine("B", _command(parser, "--engine-b", args.engine_b), budget)
     seed = secrets.randbits(63) if args.seed is None else args.seed
@@ -51,6 +53,7 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as error:
         parser.error(f"--out: {error}")
 
+    versions = {name: engine["version"] for name, engine in header["engines"].items()}
     scores: list[float] = []  # A's score in each finished game
     started = time.monotonic()
     with records:
@@ -59,13 +62,18 @@ def main(argv: list[str] | None = None) -> int:
             for number, game in enumerate(play_match(a, b, openings, game_seeds)):
                 _write(records, _game_record(game, number // 2))
                 scores.append(_score_for_a(game))
-                _progress(number + 1, 2 * args.pairs, game, started)
+                elapsed = time.monotonic() - started
+                _show_progress(
+                    progress_line(len(scores), 2 * args.pairs, summarise(scores), elapsed)
+                )
         except (EngineError, OSError, KeyboardInterrupt) as error:
+            _end_progress(drawn=bool(scores))
             stopped = "interrupted" if isinstance(error, KeyboardInterrupt) else str(error)
             print(f"match aborted: {stopped}", file=sys.stderr)
-            _report(a, b, summarise(scores), out, sys.stdout)
+            print(summary_text(a, b, versions, summarise(scores), args.pairs, out), end="")
             return 130 if isinstance(error, KeyboardInterrupt) else 1
-    _report(a, b, summarise(scores), out, sys.stdout)
+    _end_progress(drawn=bool(scores))
+    print(summary_text(a, b, versions, summarise(scores), args.pairs, out), end="")
     return 0
 
 
@@ -94,15 +102,13 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--engine-a", required=True, metavar="CMD", help="engine A's command")
     parser.add_argument("--engine-b", required=True, metavar="CMD", help="engine B's command")
     parser.add_argument("--pairs", required=True, type=_positive, help="openings to play twice")
-    budget = parser.add_mutually_exclusive_group()
-    budget.add_argument(
+    parser.add_argument(
         "--time",
         type=_positive,
-        default=DEFAULT_TIME_MS,
         metavar="MS",
-        help=f"milliseconds per move (default {DEFAULT_TIME_MS})",
+        help=f"milliseconds per move ({DEFAULT_TIME_MS} when no limit is given)",
     )
-    budget.add_argument("--sims", type=_positive, metavar="K", help="simulations per move")
+    parser.add_argument("--sims", type=_positive, metavar="K", help="simulations per move")
     parser.add_argument("--seed", type=_non_negative, help="match seed (default random)")
     parser.add_argument("--out", type=Path, help="record file (default matches/<time>.jsonl)")
     return parser
@@ -134,7 +140,11 @@ def _header(a: Engine, b: Engine, budget: Budget, seed: int, pairs: int) -> dict
             for engine in (a, b)
         },
         "runner": _runner_commit(),
-        "budget": {budget.flag.removeprefix("--"): budget.value},
+        "budget": {
+            name: limit
+            for name, limit in (("time", budget.time), ("sims", budget.sims))
+            if limit is not None
+        },
         "seed": seed,
         "pairs": pairs,
     }
@@ -184,35 +194,22 @@ def _write(records: TextIO, record: dict) -> None:
     records.flush()
 
 
-def _progress(done: int, total: int, game: Game, started: float) -> None:
-    """Report a finished game on stderr, with an estimate of the time left."""
-    left = (time.monotonic() - started) / done * (total - done)
-    print(
-        f"game {done}/{total}: {game.x} (X) vs {game.o} (O), {game.result.value}, "
-        f"about {timedelta(seconds=round(left))} left",
-        file=sys.stderr,
-    )
+def _show_progress(line: str) -> None:
+    """Redraw the progress line on stderr, only when stderr is a terminal.
+
+    The line is cut to the terminal's width, because a wrapped line can't be redrawn in place.
+    """
+    if sys.stderr.isatty():
+        try:
+            width = os.get_terminal_size(sys.stderr.fileno()).columns - 1
+        except OSError:
+            width = 79
+        sys.stderr.write("\r" + line[:width] + "\033[K")  # \033[K clears what a longer line left
+        sys.stderr.flush()
 
 
-def _report(a: Engine, b: Engine, summary: Summary, out: Path, to: TextIO) -> None:
-    """Print the match result from A's point of view."""
-    lines = [f"A: {shlex.join(a.command)}", f"B: {shlex.join(b.command)}"]
-    lines.append(f"A won {summary.wins}, drew {summary.draws}, lost {summary.losses}")
-    lines.append(
-        "pairs by A's points (0, ½, 1, 1½, 2): " + ", ".join(map(str, summary.pentanomial))
-    )
-    if summary.score is not None:
-        lines.append(f"A's score {summary.score:.3f}, Elo {_elo(summary.elo)}")
-    if summary.elo_interval is not None:
-        low, high = summary.elo_interval
-        lines.append(f"95% interval {_elo(low)} … {_elo(high)}")
-    lines.append(f"record {out}")
-    print("\n".join(lines), file=to)
-
-
-def _elo(value: float) -> str:
-    """An Elo difference, signed, with infinities spelled out."""
-    if math.isinf(value):
-        return "+∞" if value > 0 else "−∞"
-    # Adding 0.0 turns the −0.0 of an even score into 0.0, so it prints as +0.0.
-    return f"{value + 0.0:+.1f}".replace("-", "−")
+def _end_progress(drawn: bool) -> None:
+    """Move past the progress line, if one was drawn, so what follows starts on a fresh line."""
+    if drawn and sys.stderr.isatty():
+        sys.stderr.write("\n")
+        sys.stderr.flush()

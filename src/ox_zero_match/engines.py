@@ -15,10 +15,11 @@ class EngineError(Exception):
 
 @dataclass(frozen=True)
 class Budget:
-    """What each move may cost: flag is `--time` (milliseconds) or `--sims` (simulations)."""
+    """What each move may cost: `time` milliseconds, `sims` simulations, or both, in which
+    case the engine stops at whichever it reaches first. None means no such limit."""
 
-    flag: str
-    value: int
+    time: int | None = None
+    sims: int | None = None
 
 
 @dataclass(frozen=True)
@@ -38,10 +39,14 @@ def move_command(
 ) -> list[str]:
     """The command line asking an engine for its move in a position, as a bare JSON answer."""
     board = "".join(_CELL_TEXT[cell] for cell in position.cells)
+    limits = [
+        *(["--sims", str(budget.sims)] if budget.sims is not None else []),
+        *(["--time", str(budget.time)] if budget.time is not None else []),
+    ]
     return [
         *command,
         "move", "--position", board, "--seed", str(seed),
-        budget.flag, str(budget.value), "--format", "json", "--verbosity", "0",
+        *limits, "--format", "json", "--verbosity", "0",
     ]  # fmt: skip
 
 
@@ -83,14 +88,15 @@ def ask_move(engine: Engine, position: Position, seed: int) -> int:
 
 
 def engine_version(engine: Engine) -> str | None:
-    """What the engine's `--version` prints, or None if the build doesn't answer it."""
+    """The first line the engine's `--version` prints, or None if the build doesn't answer it."""
     try:
         done = subprocess.run(
             [*engine.command, "--version"], capture_output=True, text=True, errors="replace"
         )
     except OSError:
         return None
-    return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else None
+    lines = [line.strip() for line in done.stdout.splitlines() if line.strip()]
+    return lines[0] if done.returncode == 0 and lines else None
 
 
 def engine_error(engine: Engine, problem: str) -> EngineError:

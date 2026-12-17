@@ -1,7 +1,6 @@
 """The match runner end to end, with fake engines (docs/design/match-runner.md)."""
 
 import json
-import math
 import sys
 from pathlib import Path
 
@@ -10,12 +9,14 @@ from ox_zero_match.runner import main
 FAKE = f"{sys.executable} {Path(__file__).with_name('fake_engine.py')}"
 
 
-def run(tmp_path, capsys, *, a="first", b="first", pairs=2, seed=3) -> tuple[int, list, str, str]:
+def run(
+    tmp_path, capsys, *, a="first", b="first", pairs=2, seed=3, budget=("--sims", "1")
+) -> tuple[int, list, str, str]:
     out = tmp_path / f"match-{a}-{b}-{seed}-{len(list(tmp_path.iterdir()))}.jsonl"
     code = main(
         [
             "--engine-a", f"{FAKE} {a}", "--engine-b", f"{FAKE} {b}",
-            "--pairs", str(pairs), "--sims", "1", "--seed", str(seed), "--out", str(out),
+            "--pairs", str(pairs), *budget, "--seed", str(seed), "--out", str(out),
         ]
     )  # fmt: skip
     captured = capsys.readouterr()
@@ -41,7 +42,7 @@ def test_records_the_match_and_every_game(tmp_path, capsys) -> None:
         assert game["moves"][:2] == game["opening"]
         assert len(game["seeds"]) == len(game["moves"]) - 2
         assert game["result"] in ("x_wins", "o_wins", "draw")
-    assert "Elo" in out
+    assert "Verdict" in out
 
 
 def test_the_seed_reproduces_openings_and_seeds(tmp_path, capsys) -> None:
@@ -116,15 +117,6 @@ def test_bad_seeds_and_record_paths_are_usage_errors(tmp_path) -> None:
             raise AssertionError(f"expected a usage error for {extra}")
 
 
-def test_elo_is_signed_with_a_true_minus_and_an_even_score_is_plus_zero() -> None:
-    from ox_zero_match.runner import _elo
-
-    assert _elo(-0.0) == "+0.0"
-    assert _elo(-115.24) == "−115.2"
-    assert _elo(88.74) == "+88.7"
-    assert (_elo(math.inf), _elo(-math.inf)) == ("+∞", "−∞")
-
-
 def test_a_record_that_cannot_be_written_aborts_with_1(tmp_path, capsys, monkeypatch) -> None:
     import ox_zero_match.runner as runner
 
@@ -136,3 +128,36 @@ def test_a_record_that_cannot_be_written_aborts_with_1(tmp_path, capsys, monkeyp
                  "--sims", "1", "--out", str(tmp_path / "m.jsonl")])  # fmt: skip
     assert code == 1
     assert "No space left" in capsys.readouterr().err
+
+
+def test_progress_is_cut_to_the_terminal_width(monkeypatch, capsys) -> None:
+    import os
+
+    import ox_zero_match.runner as runner
+
+    monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
+    monkeypatch.setattr(sys.stderr, "fileno", lambda: 2)
+    monkeypatch.setattr(runner.os, "get_terminal_size", lambda fd: os.terminal_size((20, 5)))
+    runner._show_progress("x" * 50)
+    assert capsys.readouterr().err == "\r" + "x" * 19 + "\033[K"
+
+
+def test_no_blank_line_when_no_progress_was_drawn(monkeypatch, capsys) -> None:
+    import ox_zero_match.runner as runner
+
+    monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
+    runner._end_progress(drawn=False)
+    assert capsys.readouterr().err == ""
+    runner._end_progress(drawn=True)
+    assert capsys.readouterr().err == "\n"
+
+
+def test_time_and_sims_together_are_both_recorded(tmp_path, capsys) -> None:
+    code, records, _, _ = run(tmp_path, capsys, pairs=1, budget=("--sims", "1", "--time", "50"))
+    assert code == 0
+    assert records[0]["budget"] == {"time": 50, "sims": 1}
+
+
+def test_without_a_budget_the_default_is_time(tmp_path, capsys) -> None:
+    _, records, _, _ = run(tmp_path, capsys, pairs=1, budget=())
+    assert records[0]["budget"] == {"time": 1000}
