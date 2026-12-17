@@ -214,4 +214,4 @@ def _elo(value: float) -> str:
     """An Elo difference, signed, with infinities spelled out."""
     if math.isinf(value):
         return "+∞" if value > 0 else "−∞"
-    return f"{value:+.1f}"
+    return f"{value:+.1f}".replace("-", "−")

@@ -2,6 +2,12 @@
 
 A tool that plays two engine builds against each other and measures which one is stronger.
 
+It answers whether a change made the engine better: a new algorithm against the old one (MCTS against random), a training checkpoint against the previous one, or any change that might quietly make it weaker. Strength is measured by playing many games from varied openings and reporting, from engine A's point of view:
+
+- **Elo difference with a 95% confidence interval:** the main answer. If the interval excludes 0, one engine is measurably stronger, and the sign says which. See [statistics](#statistics).
+- **Wins, draws and losses**, the **score** (mean points per game: 1 for a win, ½ for a draw) and how many pairs of games ended at each point total.
+- **A record** of every game, enough to reproduce and inspect any result.
+
 ## Boundary
 
 The match runner is its own top-level package, `ox_zero_match`, started with `python -m ox_zero_match`. It is not part of the shipped distribution.
@@ -21,7 +27,7 @@ uv run python -m ox_zero_match \
 | Flag | Meaning | Default |
 |---|---|---|
 | `--engine-a CMD`, `--engine-b CMD` | The engines' commands, split like a shell line. | required |
-| `--pairs N` | Openings to play, each twice. | required |
+| `--pairs N` | Openings to play, each twice; at most 2,492. | required |
 | `--time MS` | Milliseconds per move. | 1000 |
 | `--sims K` | Simulations per move, in place of `--time`. | none |
 | `--seed INT` | Match seed, at least 0. | random |
@@ -31,11 +37,15 @@ Results are reported from engine A's point of view. Progress goes to stderr, one
 
 ## Games
 
-- **Budget.** Each move is one `ox-zero move` call with the same `--time` or `--sims` for both engines. The budget is per move: the engine knows no game clock. Equal time is the default comparison, so games run one at a time on an otherwise idle device. `--time` counts from the end of the engine's startup, so startup costs wall time, not thinking time.
+- **Budget.** Each move is one `ox-zero move` call, given the current board with `--position`, with the same `--time` or `--sims` for both engines. The budget is per move: the engine knows no game clock. Equal time is the default comparison, so games run one at a time on an otherwise idle device. `--time` counts from the end of the engine's startup, so startup costs wall time, not thinking time.
 - **Fair pairs.** Every opening is played twice, with A as X and then B as X.
-- **Openings.** Every pair starts from two fixed moves, X's then O's, drawn from the match seed without repeats. Openings that X can win on the next move are excluded: with two marks on the board, that happens exactly when O is next to X and the cell beyond O is on the board. On 12×12 that leaves 19,712 of the 20,592 ordered two-move openings. Symmetric openings count as distinct, because a network isn't guaranteed to treat them the same.
-- **Seeds.** The match seed draws the openings and a seed for every game, and each game's seed draws the `--seed` of each of its moves. With `--sims`, a game replays exactly from its seed. With `--time`, it doesn't, and the record's move list is what happened.
-- **Failures.** If an engine can't be started, crashes, answers with an error or plays an illegal move, the match stops with exit code 1, naming the engine, and the summary that follows lists both engines' commands. A record that can't be written stops it the same way. Ctrl-C stops it too, with exit code 130. Either way, the games finished so far stay in the record and the summary. A game whose pair partner never finished counts in the wins, draws and losses but not in the pair statistics.
+- **Openings.** Every pair starts from two fixed moves, X's then O's.
+  - Openings that X can win on the next move are excluded, because every engine finds that win and the games would say nothing. With two marks on the board, that happens exactly when O is next to X and the cell beyond O is on the board. On 12×12 that leaves 19,712 of the 20,592 ordered two-move openings.
+  - Openings that are images of each other under the board's 8 symmetries (rotations and reflections) have the same value, so they count as one. That leaves 2,492 openings.
+  - A match draws its openings from these 2,492 at random, without repeats, so any number of pairs samples the whole board evenly. Each drawn opening is played in one of its 8 orientations, chosen at random, so no orientation of the board is favoured.
+  - Whether an engine evaluates symmetric positions alike is a separate question, outside the match runner.
+- **Seeds.** The match seed draws the openings, their orientations and a seed for every game, and each game's seed draws the `--seed` of each of its moves. With `--sims`, a game replays exactly from its seed. With `--time`, it doesn't, and the record's move list is what happened.
+- **Failures.** If an engine can't be started, crashes, answers with an error or plays an illegal move, the match stops with exit code 1 and the message names the engine and its command. A record that can't be written stops it the same way. Ctrl-C stops it too, with exit code 130. Either way, the games finished so far stay in the record and the summary. A game whose pair partner never finished counts in the wins, draws and losses but not in the pair statistics.
 
 ## Statistics
 
