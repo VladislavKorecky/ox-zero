@@ -199,7 +199,7 @@ def _parse(line: str) -> dict | None:
     """The JSON object on an output line, or None if the line holds none."""
     try:
         answer = json.loads(line)
-    except json.JSONDecodeError:
+    except ValueError:  # JSONDecodeError, or an integer too long to convert
         return None
     return answer if isinstance(answer, dict) else None
 
@@ -276,8 +276,12 @@ def _is_move(value: object) -> bool:
 
 
 def _is_number(value: object) -> bool:
-    """Whether a JSON value is a finite number: an int or float but no bool, NaN or infinity."""
-    return type(value) in (int, float) and math.isfinite(value)
+    """Whether a JSON value is a finite float-sized number: an int or float but no bool, NaN,
+    infinity or integer too large for a float."""
+    try:
+        return type(value) in (int, float) and math.isfinite(value)
+    except OverflowError:
+        return False
 
 
 def _is_move_stat(value: object) -> bool:

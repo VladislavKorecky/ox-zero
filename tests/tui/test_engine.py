@@ -150,6 +150,8 @@ def test_analyse_errors_are_raised() -> None:
         '{"final": false, "status": "ongoing", "eval": "high"}',
         '{"final": false, "status": "ongoing", "eval": NaN}',
         '{"final": false, "status": "ongoing", "eval": Infinity}',
+        '{"final": false, "status": "ongoing", "eval": 1' + "0" * 400 + "}",
+        '{"final": false, "status": "ongoing", "eval": 1' + "0" * 5000 + "}",
     ],
 )
 def test_analyse_rejects_reports_of_the_wrong_shape(line: str) -> None:

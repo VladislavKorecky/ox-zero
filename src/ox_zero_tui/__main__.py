@@ -11,7 +11,9 @@ def main() -> None:
     """
     try:
         from ox_zero_tui.app import OxZeroApp
-    except ImportError as error:
+    except ModuleNotFoundError as error:
+        if error.name is None or error.name.partition(".")[0] != "textual":
+            raise
         print(
             f"ox-zero-tui needs the `tui` extra ({error}). Install `ox-zero[tui]`.",
             file=sys.stderr,
