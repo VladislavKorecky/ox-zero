@@ -126,3 +126,14 @@ def test_a_record_that_cannot_be_written_aborts_with_1(tmp_path, capsys, monkeyp
                  "--sims", "1", "--out", str(tmp_path / "m.jsonl")])  # fmt: skip
     assert code == 1
     assert "No space left" in capsys.readouterr().err
+
+
+def test_progress_is_cut_to_the_terminal_width(monkeypatch, capsys) -> None:
+    import os
+
+    import ox_zero_match.runner as runner
+
+    monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
+    monkeypatch.setattr(runner.shutil, "get_terminal_size", lambda *a: os.terminal_size((20, 5)))
+    runner._show_progress("x" * 50)
+    assert capsys.readouterr().err == "\r" + "x" * 19 + "\033[K"

@@ -60,7 +60,7 @@ def test_summary_of_an_unfinished_match_with_sims() -> None:
     partial = Summary(1, 0, 0, None, None, None)
     text = summary_text(a, B, {"A": None, "B": None}, partial, 100, Path("m.jsonl"))
     assert "Games    1 of 200 (0 pairs), 800 sims per move\n" in text
-    assert "A        1 win, 0 draws, 0 losses\n" in text
+    assert "A        1 win, 0 draws, 0 losses  (score 1.000)\n" in text
     assert "Elo      –\n" in text
     assert "Verdict  too few pairs to tell\n" in text
 
@@ -68,3 +68,32 @@ def test_summary_of_an_unfinished_match_with_sims() -> None:
 def test_elo_has_a_true_minus_and_an_even_score_is_plus_zero() -> None:
     text = summary_text(A, B, {"A": None, "B": None}, summary(-0.0, (-115.24, 0.0)), 100, Path("m"))
     assert "Elo      +0.0   95% interval −115.2 … +0.0\n" in text
+
+
+def test_the_shown_score_covers_every_game_listed() -> None:
+    # Three games scored 1, 0, 1: one pair at ½ plus an unpaired win; per game it is 2/3.
+    partial = Summary(2, 0, 1, 0.5, 0.0, None)
+    text = summary_text(A, B, {"A": None, "B": None}, partial, 100, Path("m"))
+    assert "A        2 wins, 0 draws, 1 loss  (score 0.667)\n" in text
+
+
+def test_elo_that_rounds_to_zero_is_plus_zero() -> None:
+    line = progress_line(4, 8, Summary(2, 0, 2, 0.5, -0.4, None), elapsed=1.0)
+    assert "Elo +0 " in line
+    text = summary_text(A, B, {"A": None, "B": None}, summary(-0.04, (-0.03, 0.04)), 100, Path("m"))
+    assert "Elo      +0.0   95% interval +0.0 … +0.0\n" in text
+
+
+def test_verdict_agrees_with_the_interval_as_shown() -> None:
+    assert verdict(summary(interval=(0.03, 80.0))) == "no clear difference"  # shown as +0.0
+
+
+def test_infinite_elo_is_spelled_out() -> None:
+    sweep = Summary(6, 0, 0, 1.0, math.inf, (math.inf, math.inf))
+    assert "Elo +∞ " in progress_line(6, 6, sweep, elapsed=1.0)
+    text = summary_text(A, B, {"A": None, "B": None}, sweep, 3, Path("m"))
+    assert "Elo      +∞   95% interval +∞ … +∞\n" in text
+    lost = summary(-math.inf, (-math.inf, -50.0))
+    assert "Elo      −∞   95% interval −∞ … −50.0\n" in summary_text(
+        A, B, {"A": None, "B": None}, lost, 100, Path("m")
+    )

@@ -5,6 +5,7 @@ import json
 import random
 import secrets
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -191,9 +192,13 @@ def _write(records: TextIO, record: dict) -> None:
 
 
 def _show_progress(line: str) -> None:
-    """Redraw the progress line on stderr, only when stderr is a terminal."""
+    """Redraw the progress line on stderr, only when stderr is a terminal.
+
+    The line is cut to the terminal's width, because a wrapped line can't be redrawn in place.
+    """
     if sys.stderr.isatty():
-        sys.stderr.write("\r" + line + "\033[K")  # \033[K clears what a longer line left
+        width = shutil.get_terminal_size().columns - 1
+        sys.stderr.write("\r" + line[:width] + "\033[K")  # \033[K clears what a longer line left
         sys.stderr.flush()
 
 

@@ -25,10 +25,11 @@ def progress_line(done: int, total: int, summary: Summary, elapsed: float) -> st
 
 
 def verdict(summary: Summary) -> str:
-    """Which engine is stronger, read from whether the 95% interval excludes 0."""
+    """Which engine is stronger, read from whether the 95% interval, rounded as the summary
+    shows it, excludes 0."""
     if summary.elo_interval is None:
         return "too few pairs to tell"
-    low, high = summary.elo_interval
+    low, high = (round(end, 1) for end in summary.elo_interval)
     if low > 0:
         return "A is stronger"
     if high < 0:
@@ -59,8 +60,9 @@ def summary_text(
             _count(summary.losses, "loss", "losses"),
         ]
     )
-    if summary.score is not None:
-        result += f"  (score {summary.score:.3f})"
+    if games:
+        # Per game, so an unpaired last game counts here, as it does in the tally.
+        result += f"  (score {(summary.wins + summary.draws / 2) / games:.3f})"
     if summary.elo is None:
         elo = "–"
     elif summary.elo_interval is None:
@@ -104,5 +106,5 @@ def _elo(value: float, decimals: int = 1) -> str:
     """An Elo difference, signed with a true minus, with infinities spelled out."""
     if math.isinf(value):
         return "+∞" if value > 0 else "−∞"
-    # Adding 0.0 turns the −0.0 of an even score into 0.0, so it prints as +0.0.
-    return f"{value + 0.0:+.{decimals}f}".replace("-", "−")
+    # Adding 0.0 turns the −0.0 that rounding a small negative gives into 0.0, shown as +0.
+    return f"{round(value, decimals) + 0.0:+.{decimals}f}".replace("-", "−")
