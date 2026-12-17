@@ -16,7 +16,7 @@ def engine_command(argv: list[str]) -> list[str]:
     parser = argparse.ArgumentParser(
         prog="ox-zero-tui",
         description="An open analysis board for OXOX.",
-        allow_abbrev=False,  # flags are spelled in full, as in the engine's CLI
+        allow_abbrev=False,  # flags must be spelled in full: `--eng` is an unknown flag
     )
     parser.add_argument(
         "--engine",
