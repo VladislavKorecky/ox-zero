@@ -4,7 +4,7 @@ from textual import work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
-from textual.widgets import Footer, Static
+from textual.widgets import Footer, Header, Static
 
 from ox_zero_tui import analysis
 from ox_zero_tui.board import Board
@@ -27,7 +27,7 @@ class OxZeroApp(App):
     ignored. Hiding the analysis only hides it; the engine keeps searching.
     """
 
-    TITLE = "ox-zero"
+    TITLE = "ox-zero-tui"
     CSS = """
     #main {
         height: 1fr;
@@ -77,7 +77,9 @@ class OxZeroApp(App):
         """Whether the shown position's requests failed, so showing it again retries them."""
 
     def compose(self) -> ComposeResult:
-        """The board on the left, the status and move list on the right, keys below."""
+        """The engine build above, the board on the left, the status, analysis and move
+        list on the right, keys below."""
+        yield Header()
         with Horizontal(id="main"):
             yield EvalBar(BOARD_SIZE)
             yield Board(BOARD_SIZE)
@@ -90,8 +92,19 @@ class OxZeroApp(App):
         yield Footer()
 
     def on_mount(self) -> None:
-        """Show the starting position."""
+        """Show the starting position and name the engine build in the header."""
         self.load(self.history)
+        self.sub_title = "…"
+        self.show_version()
+
+    @work(group="version")
+    async def show_version(self) -> None:
+        """Show the engine's version as the header's subtitle."""
+        try:
+            version = await self.engine.version()
+        except Exception:  # the version is only a label, so its failure mustn't end the app
+            version = None
+        self.sub_title = version or "version unknown"
 
     def show(self, history: History) -> None:
         """Make `history` current, unless it is unchanged, as when stepping back from the
