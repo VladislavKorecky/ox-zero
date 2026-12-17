@@ -68,10 +68,10 @@ def main(argv: list[str] | None = None) -> int:
             _end_progress()
             stopped = "interrupted" if isinstance(error, KeyboardInterrupt) else str(error)
             print(f"match aborted: {stopped}", file=sys.stderr)
-            print(summary_text(a, b, versions, summarise(scores), args.pairs, out))
+            print(summary_text(a, b, versions, summarise(scores), args.pairs, out), end="")
             return 130 if isinstance(error, KeyboardInterrupt) else 1
     _end_progress()
-    print(summary_text(a, b, versions, summarise(scores), args.pairs, out))
+    print(summary_text(a, b, versions, summarise(scores), args.pairs, out), end="")
     return 0
 
 
