@@ -5,6 +5,7 @@ Expected behaviour comes from docs/design/tui.md.
 
 import asyncio
 import time
+from importlib import metadata
 
 from ox_zero_tui.app import OxZeroApp
 from ox_zero_tui.board import Board
@@ -387,3 +388,25 @@ def test_a_new_game_retries_a_failed_start(tmp_path) -> None:
         assert status_text(app) == "X to move"
 
     run(test, engine=["sh", "-c", script, "flaky-engine"])
+
+
+# --- Header --------------------------------------------------------------------------------
+
+
+def test_the_header_names_the_engine_build() -> None:
+    async def test(app, pilot) -> None:
+        await until(pilot, lambda: app.sub_title != "")
+        assert app.sub_title == f"ox-zero {metadata.version('ox-zero')}"
+
+    run(test)
+
+
+def test_a_build_without_a_version_is_named_unknown() -> None:
+    # Answers everything but `--version`, like builds before 0.3.0.
+    script = '[ "$1" = --version ] && exit 2; exec ox-zero "$@"'
+
+    async def test(app, pilot) -> None:
+        await until(pilot, lambda: app.sub_title != "")
+        assert app.sub_title == "version unknown"
+
+    run(test, engine=["sh", "-c", script, "old-build"])

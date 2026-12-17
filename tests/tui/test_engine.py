@@ -7,6 +7,7 @@ import asyncio
 import contextlib
 import os
 import time
+from importlib import metadata
 
 import pytest
 
@@ -183,3 +184,22 @@ def test_an_output_line_over_the_limit_is_an_engine_error() -> None:
     engine = EngineClient(["sh", "-c", "head -c 2000000 /dev/zero | tr '\\0' x; echo", "huge"])
     with pytest.raises(EngineError):
         asyncio.run(collect(engine, (), 1))
+
+
+# --- version -------------------------------------------------------------------------------
+
+
+def test_version_is_what_the_engine_prints() -> None:
+    assert asyncio.run(ENGINE.version()) == f"ox-zero {metadata.version('ox-zero')}"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        ["sh", "-c", "echo 'usage: ox-zero' >&2; exit 2", "old-build"],  # no --version yet
+        ["sh", "-c", "exit 0", "silent-build"],
+        ["ox-zero-does-not-exist"],
+    ],
+)
+def test_a_build_without_a_version_has_none(command: list[str]) -> None:
+    assert asyncio.run(EngineClient(command).version()) is None

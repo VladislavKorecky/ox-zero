@@ -13,7 +13,15 @@ uv tool install "ox-zero[tui] @ <wheel URL>"
 ox-zero-tui
 ```
 
-It runs the `ox-zero` command found on the `PATH`, which after that install is the wheel's own.
+## Starting it
+
+`--engine CMD` sets the engine's command, split like a shell line, as the [match runner](match-runner.md) takes its engines. It defaults to `ox-zero`, the command found on the `PATH`, which after the install above is the wheel's own. Any build that speaks the protocol can be analysed, such as an older release:
+
+```
+ox-zero-tui --engine "uvx --from git+https://github.com/VladislavKorecky/ox-zero@v0.2.0 ox-zero"
+```
+
+An empty or malformed command, or an unknown flag, is a usage error with exit code 2. Flags are spelled in full, as in the engine's CLI. The command is fixed for the session; comparing builds means running one TUI per build.
 
 ## State
 
@@ -34,6 +42,7 @@ Every request is a fresh `ox-zero` process, as the [CLI](cli.md) prescribes. Eac
 
 One screen:
 
+- **Header** naming the engine build: what its `--version` prints, such as `ox-zero 0.3.0`, or `version unknown` for builds without the flag.
 - **Eval bar** at the far left, level with the board's rows: X's share of the evaluation, `(eval + 1) / 2`, fills it from the bottom in X's colour, and O's share from the top in O's colour. While there is no evaluation, the bar is dimmed. The evaluation is from X's perspective, as the engine reports it.
 - **Board** next to it, with row and column labels. X and O have their own colours, and the last move is highlighted. Hovering over a legal empty cell previews the mark of the side to move, in terminals that report mouse motion.
 - **Side panel** on the right:
