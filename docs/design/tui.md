@@ -15,13 +15,13 @@ ox-zero-tui
 
 ## Starting it
 
-`--engine CMD` sets the engine's command, split like a shell line, as the [match runner](match-runner.md) takes its engines. It defaults to `ox-zero`, the command found on the `PATH`, which after the install above is the wheel's own. Any build that speaks the protocol can be analysed, such as an older release:
+`--engine CMD` sets the command the TUI runs as its engine. The text is split into the program and its arguments by shell quoting rules, so an argument containing spaces must be quoted. It defaults to `ox-zero`, the command found on the `PATH`, which after the install above is the wheel's own. Any build that speaks the protocol can be analysed, such as an older release:
 
 ```
 ox-zero-tui --engine "uvx --from git+https://github.com/VladislavKorecky/ox-zero@v0.2.0 ox-zero"
 ```
 
-An empty or malformed command, or an unknown flag, is a usage error with exit code 2. Flags are spelled in full, as in the engine's CLI. The command is fixed for the session; comparing builds means running one TUI per build.
+An empty or malformed command, or an unknown flag, is a usage error with exit code 2. Flags must be spelled in full: an abbreviation such as `--eng` is an unknown flag. The command is fixed for the session; comparing builds means running one TUI per build.
 
 ## State
 
