@@ -83,14 +83,15 @@ def ask_move(engine: Engine, position: Position, seed: int) -> int:
 
 
 def engine_version(engine: Engine) -> str | None:
-    """What the engine's `--version` prints, or None if the build doesn't answer it."""
+    """The first line the engine's `--version` prints, or None if the build doesn't answer it."""
     try:
         done = subprocess.run(
             [*engine.command, "--version"], capture_output=True, text=True, errors="replace"
         )
     except OSError:
         return None
-    return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else None
+    lines = [line.strip() for line in done.stdout.splitlines() if line.strip()]
+    return lines[0] if done.returncode == 0 and lines else None
 
 
 def engine_error(engine: Engine, problem: str) -> EngineError:

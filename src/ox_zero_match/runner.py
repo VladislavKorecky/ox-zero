@@ -2,10 +2,10 @@
 
 import argparse
 import json
+import os
 import random
 import secrets
 import shlex
-import shutil
 import subprocess
 import sys
 import time
@@ -66,12 +66,12 @@ def main(argv: list[str] | None = None) -> int:
                     progress_line(len(scores), 2 * args.pairs, summarise(scores), elapsed)
                 )
         except (EngineError, OSError, KeyboardInterrupt) as error:
-            _end_progress()
+            _end_progress(drawn=bool(scores))
             stopped = "interrupted" if isinstance(error, KeyboardInterrupt) else str(error)
             print(f"match aborted: {stopped}", file=sys.stderr)
             print(summary_text(a, b, versions, summarise(scores), args.pairs, out), end="")
             return 130 if isinstance(error, KeyboardInterrupt) else 1
-    _end_progress()
+    _end_progress(drawn=bool(scores))
     print(summary_text(a, b, versions, summarise(scores), args.pairs, out), end="")
     return 0
 
@@ -197,13 +197,16 @@ def _show_progress(line: str) -> None:
     The line is cut to the terminal's width, because a wrapped line can't be redrawn in place.
     """
     if sys.stderr.isatty():
-        width = shutil.get_terminal_size().columns - 1
+        try:
+            width = os.get_terminal_size(sys.stderr.fileno()).columns - 1
+        except OSError:
+            width = 79
         sys.stderr.write("\r" + line[:width] + "\033[K")  # \033[K clears what a longer line left
         sys.stderr.flush()
 
 
-def _end_progress() -> None:
-    """Move past the progress line, so what follows starts on a fresh line."""
-    if sys.stderr.isatty():
+def _end_progress(drawn: bool) -> None:
+    """Move past the progress line, if one was drawn, so what follows starts on a fresh line."""
+    if drawn and sys.stderr.isatty():
         sys.stderr.write("\n")
         sys.stderr.flush()

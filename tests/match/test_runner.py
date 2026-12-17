@@ -134,6 +134,17 @@ def test_progress_is_cut_to_the_terminal_width(monkeypatch, capsys) -> None:
     import ox_zero_match.runner as runner
 
     monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
-    monkeypatch.setattr(runner.shutil, "get_terminal_size", lambda *a: os.terminal_size((20, 5)))
+    monkeypatch.setattr(sys.stderr, "fileno", lambda: 2)
+    monkeypatch.setattr(runner.os, "get_terminal_size", lambda fd: os.terminal_size((20, 5)))
     runner._show_progress("x" * 50)
     assert capsys.readouterr().err == "\r" + "x" * 19 + "\033[K"
+
+
+def test_no_blank_line_when_no_progress_was_drawn(monkeypatch, capsys) -> None:
+    import ox_zero_match.runner as runner
+
+    monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
+    runner._end_progress(drawn=False)
+    assert capsys.readouterr().err == ""
+    runner._end_progress(drawn=True)
+    assert capsys.readouterr().err == "\n"

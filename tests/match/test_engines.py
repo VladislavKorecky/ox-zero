@@ -82,3 +82,9 @@ def test_output_that_is_not_utf8_is_an_engine_error() -> None:
     assert engine_version(engine) == "�"
     with pytest.raises(EngineError, match="engine A"):
         ask_move(engine, OPENED, seed=0)
+
+
+def test_a_multi_line_version_keeps_its_first_line() -> None:
+    script = "print(); print('ox-zero 9.9.9'); print('built from abc123')"
+    engine = Engine("A", (sys.executable, "-c", script + " #"), Budget("--sims", 1))
+    assert engine_version(engine) == "ox-zero 9.9.9"
