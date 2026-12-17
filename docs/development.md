@@ -22,7 +22,7 @@ uv sync
 The dev environment includes the `tui` extra, and the TUI runs the editable `ox-zero` from the environment:
 
 ```
-uv run python -m ox_zero_tui
+uv run ox-zero-tui
 ```
 
 ## Tests
