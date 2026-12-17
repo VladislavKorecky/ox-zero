@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TextIO
 
 from ox_zero.game import SCORE_FOR_X, to_row_col
-from ox_zero_match.engines import Budget, CommandEngine, EngineError
+from ox_zero_match.engines import Budget, Engine, EngineError, engine_version
 from ox_zero_match.games import BOARD_SIZE, Game, play_match
 from ox_zero_match.openings import draw_openings
 from ox_zero_match.stats import Summary, summarise
@@ -27,9 +27,9 @@ def main(argv: list[str] | None = None) -> int:
     record can't be written, and 130 when it is interrupted."""
     parser = _parser()
     args = parser.parse_args(argv)
-    budget = Budget.sims(args.sims) if args.sims is not None else Budget.time(args.time)
-    a = CommandEngine("A", _command(parser, "--engine-a", args.engine_a), budget, BOARD_SIZE)
-    b = CommandEngine("B", _command(parser, "--engine-b", args.engine_b), budget, BOARD_SIZE)
+    budget = Budget("--sims", args.sims) if args.sims is not None else Budget("--time", args.time)
+    a = Engine("A", _command(parser, "--engine-a", args.engine_a), budget)
+    b = Engine("B", _command(parser, "--engine-b", args.engine_b), budget)
     seed = secrets.randbits(63) if args.seed is None else args.seed
     rng = random.Random(seed)
     try:
@@ -64,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
             stopped = "interrupted" if isinstance(error, KeyboardInterrupt) else str(error)
             print(f"match aborted: {stopped}", file=sys.stderr)
             _report(a, b, summarise(scores), out, sys.stdout)
-            return 1 if isinstance(error, EngineError) else 130
+            return 130 if isinstance(error, KeyboardInterrupt) else 1
     _report(a, b, summarise(scores), out, sys.stdout)
     return 0
 
@@ -124,13 +124,13 @@ def _positive(text: str) -> int:
     return value
 
 
-def _header(a: CommandEngine, b: CommandEngine, budget: Budget, seed: int, pairs: int) -> dict:
+def _header(a: Engine, b: Engine, budget: Budget, seed: int, pairs: int) -> dict:
     """The match record's first line: everything needed to reproduce and identify the match."""
     return {
         "type": "match",
         "started": datetime.now(UTC).isoformat(timespec="seconds"),
         "engines": {
-            engine.name: {"command": list(engine.command), "version": engine.version()}
+            engine.name: {"command": list(engine.command), "version": engine_version(engine)}
             for engine in (a, b)
         },
         "runner": _runner_commit(),
@@ -194,7 +194,7 @@ def _progress(done: int, total: int, game: Game, started: float) -> None:
     )
 
 
-def _report(a: CommandEngine, b: CommandEngine, summary: Summary, out: Path, to: TextIO) -> None:
+def _report(a: Engine, b: Engine, summary: Summary, out: Path, to: TextIO) -> None:
     """Print the match result from A's point of view."""
     lines = [f"A: {shlex.join(a.command)}", f"B: {shlex.join(b.command)}"]
     lines.append(f"A won {summary.wins}, drew {summary.draws}, lost {summary.losses}")

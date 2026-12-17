@@ -8,7 +8,7 @@ answer and `garbage` prints something that isn't JSON. Only `first` answers --ve
 import json
 import sys
 
-from ox_zero.game import empty_position, legal_moves, parse_move, play, to_row_col
+from ox_zero.game import legal_moves, parse_position, to_row_col
 
 mode, *args = sys.argv[1:]
 if args == ["--version"]:
@@ -18,10 +18,7 @@ if args == ["--version"]:
     print("? usage_error: unrecognized arguments: --version\n")
     sys.exit(2)
 
-moves = args[args.index("--moves") + 1 : args.index("--seed")]
-position = empty_position(12)
-for move in moves:
-    position = play(position, parse_move(move, 12))
+position = parse_position(args[args.index("--position") + 1])
 
 if mode == "first":
     print(json.dumps({"final": True, "best": list(to_row_col(legal_moves(position)[0], 12))}))
