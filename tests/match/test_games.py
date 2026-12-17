@@ -2,8 +2,10 @@
 
 from collections.abc import Callable
 
+import pytest
+
 from ox_zero.game import Position, Result, legal_moves
-from ox_zero_match.engines import Budget, Engine
+from ox_zero_match.engines import Budget, Engine, EngineError
 from ox_zero_match.games import play_game, play_match
 
 A = Engine("A", ("engine-a",), Budget("--sims", 1))
@@ -40,12 +42,8 @@ def test_plays_from_the_opening_until_a_pattern() -> None:
 
 def test_an_occupied_cell_fails_the_engine_that_played_it() -> None:
     ask = scripted({"A": [12], "B": [12]}, {})
-    try:
+    with pytest.raises(EngineError, match=r"engine B \(engine-b\).*occupied"):
         play_game(A, B, opening=(0, 24), seed=0, ask=ask)
-    except Exception as error:
-        assert "engine B (engine-b)" in str(error) and "occupied" in str(error)
-    else:
-        raise AssertionError("expected an EngineError")
 
 
 def test_a_match_plays_each_opening_twice_with_colours_swapped() -> None:

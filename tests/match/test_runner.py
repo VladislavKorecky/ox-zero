@@ -1,6 +1,7 @@
 """The match runner end to end, with fake engines (docs/design/match-runner.md)."""
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -113,3 +114,25 @@ def test_bad_seeds_and_record_paths_are_usage_errors(tmp_path) -> None:
             assert exit_.code == 2
         else:
             raise AssertionError(f"expected a usage error for {extra}")
+
+
+def test_elo_is_signed_with_a_true_minus_and_an_even_score_is_plus_zero() -> None:
+    from ox_zero_match.runner import _elo
+
+    assert _elo(-0.0) == "+0.0"
+    assert _elo(-115.24) == "−115.2"
+    assert _elo(88.74) == "+88.7"
+    assert (_elo(math.inf), _elo(-math.inf)) == ("+∞", "−∞")
+
+
+def test_a_record_that_cannot_be_written_aborts_with_1(tmp_path, capsys, monkeypatch) -> None:
+    import ox_zero_match.runner as runner
+
+    def full_disk(records, record) -> None:
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(runner, "_write", full_disk)
+    code = main(["--engine-a", f"{FAKE} first", "--engine-b", f"{FAKE} first", "--pairs", "1",
+                 "--sims", "1", "--out", str(tmp_path / "m.jsonl")])  # fmt: skip
+    assert code == 1
+    assert "No space left" in capsys.readouterr().err

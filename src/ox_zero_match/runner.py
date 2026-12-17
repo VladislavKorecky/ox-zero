@@ -214,4 +214,5 @@ def _elo(value: float) -> str:
     """An Elo difference, signed, with infinities spelled out."""
     if math.isinf(value):
         return "+∞" if value > 0 else "−∞"
-    return f"{value:+.1f}".replace("-", "−")
+    # Adding 0.0 turns the −0.0 of an even score into 0.0, so it prints as +0.0.
+    return f"{value + 0.0:+.1f}".replace("-", "−")
