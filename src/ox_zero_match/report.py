@@ -6,11 +6,10 @@ import shlex
 from collections.abc import Mapping
 from pathlib import Path
 
-from ox_zero_match.engines import Engine
+from ox_zero_match.engines import Budget, Engine
 from ox_zero_match.stats import Summary
 
 BAR_WIDTH = 20
-_UNITS = {"--time": "ms", "--sims": "sims"}
 
 
 def progress_line(done: int, total: int, summary: Summary, elapsed: float) -> str:
@@ -51,7 +50,7 @@ def summary_text(
     the match was to play.
     """
     games = summary.wins + summary.draws + summary.losses
-    budget = f"{a.budget.value} {_UNITS[a.budget.flag]} per move"
+    budget = _budget(a.budget)
     played = f"{games}" if games == 2 * pairs else f"{games} of {2 * pairs}"
     result = ", ".join(
         [
@@ -84,6 +83,16 @@ def summary_text(
         f"{'Record':<8} {record}",
     ]
     return "\n".join(lines) + "\n"
+
+
+def _budget(budget: Budget) -> str:
+    """The limit per move, in words."""
+    limits = [
+        *([f"{budget.sims} sims"] if budget.sims is not None else []),
+        *([f"{budget.time} ms"] if budget.time is not None else []),
+    ]
+    first = ", whichever comes first" if len(limits) == 2 else ""
+    return f"{' or '.join(limits)} per move{first}"
 
 
 def _count(number: int, one: str, many: str) -> str:

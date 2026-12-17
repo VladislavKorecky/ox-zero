@@ -28,8 +28,8 @@ uv run python -m ox_zero_match \
 |---|---|---|
 | `--engine-a CMD`, `--engine-b CMD` | The engines' commands, split like a shell line. | required |
 | `--pairs N` | Openings to play, each twice; at most 2,492. | required |
-| `--time MS` | Milliseconds per move. | 1000 |
-| `--sims K` | Simulations per move, in place of `--time`. | none |
+| `--time MS` | Milliseconds per move. | 1000 when no limit is given |
+| `--sims K` | Simulations per move. With `--time` too, the engine stops at whichever it reaches first. | none |
 | `--seed INT` | Match seed, at least 0. | random |
 | `--out PATH` | Record file. It must not exist yet, so no record is ever overwritten. | `matches/<UTC time>.jsonl` |
 
@@ -63,7 +63,7 @@ Record   matches/20261217T143000Z.jsonl
 
 ## Games
 
-- **Budget.** Each move is one `ox-zero move` call, given the current board with `--position`, with the same `--time` or `--sims` for both engines. The budget is per move: the engine knows no game clock. Equal time is the default comparison, so games run one at a time on an otherwise idle device. `--time` counts from the end of the engine's startup, so startup costs wall time, not thinking time.
+- **Budget.** Each move is one `ox-zero move` call, given the current board with `--position`, with the same `--time` and `--sims` limits for both engines. The budget is per move: the engine knows no game clock. Equal time is the default comparison, so games run one at a time on an otherwise idle device. `--time` counts from the end of the engine's startup, so startup costs wall time, not thinking time.
 - **Fair pairs.** Every opening is played twice, with A as X and then B as X.
 - **Openings.** Every pair starts from two fixed moves, X's then O's.
   - Openings that X can win on the next move are excluded, because every engine finds that win and the games would say nothing. With two marks on the board, that happens exactly when O is next to X and the cell beyond O is on the board. On 12×12 that leaves 19,712 of the 20,592 ordered two-move openings.

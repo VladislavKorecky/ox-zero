@@ -9,12 +9,14 @@ from ox_zero_match.runner import main
 FAKE = f"{sys.executable} {Path(__file__).with_name('fake_engine.py')}"
 
 
-def run(tmp_path, capsys, *, a="first", b="first", pairs=2, seed=3) -> tuple[int, list, str, str]:
+def run(
+    tmp_path, capsys, *, a="first", b="first", pairs=2, seed=3, budget=("--sims", "1")
+) -> tuple[int, list, str, str]:
     out = tmp_path / f"match-{a}-{b}-{seed}-{len(list(tmp_path.iterdir()))}.jsonl"
     code = main(
         [
             "--engine-a", f"{FAKE} {a}", "--engine-b", f"{FAKE} {b}",
-            "--pairs", str(pairs), "--sims", "1", "--seed", str(seed), "--out", str(out),
+            "--pairs", str(pairs), *budget, "--seed", str(seed), "--out", str(out),
         ]
     )  # fmt: skip
     captured = capsys.readouterr()
@@ -148,3 +150,14 @@ def test_no_blank_line_when_no_progress_was_drawn(monkeypatch, capsys) -> None:
     assert capsys.readouterr().err == ""
     runner._end_progress(drawn=True)
     assert capsys.readouterr().err == "\n"
+
+
+def test_time_and_sims_together_are_both_recorded(tmp_path, capsys) -> None:
+    code, records, _, _ = run(tmp_path, capsys, pairs=1, budget=("--sims", "1", "--time", "50"))
+    assert code == 0
+    assert records[0]["budget"] == {"time": 50, "sims": 1}
+
+
+def test_without_a_budget_the_default_is_time(tmp_path, capsys) -> None:
+    _, records, _, _ = run(tmp_path, capsys, pairs=1, budget=())
+    assert records[0]["budget"] == {"time": 1000}

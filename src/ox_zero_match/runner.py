@@ -28,7 +28,8 @@ def main(argv: list[str] | None = None) -> int:
     record can't be written, and 130 when it is interrupted."""
     parser = _parser()
     args = parser.parse_args(argv)
-    budget = Budget("--sims", args.sims) if args.sims is not None else Budget("--time", args.time)
+    no_limit = args.time is None and args.sims is None
+    budget = Budget(DEFAULT_TIME_MS if no_limit else args.time, args.sims)
     a = Engine("A", _command(parser, "--engine-a", args.engine_a), budget)
     b = Engine("B", _command(parser, "--engine-b", args.engine_b), budget)
     seed = secrets.randbits(63) if args.seed is None else args.seed
@@ -101,15 +102,13 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--engine-a", required=True, metavar="CMD", help="engine A's command")
     parser.add_argument("--engine-b", required=True, metavar="CMD", help="engine B's command")
     parser.add_argument("--pairs", required=True, type=_positive, help="openings to play twice")
-    budget = parser.add_mutually_exclusive_group()
-    budget.add_argument(
+    parser.add_argument(
         "--time",
         type=_positive,
-        default=DEFAULT_TIME_MS,
         metavar="MS",
-        help=f"milliseconds per move (default {DEFAULT_TIME_MS})",
+        help=f"milliseconds per move ({DEFAULT_TIME_MS} when no limit is given)",
     )
-    budget.add_argument("--sims", type=_positive, metavar="K", help="simulations per move")
+    parser.add_argument("--sims", type=_positive, metavar="K", help="simulations per move")
     parser.add_argument("--seed", type=_non_negative, help="match seed (default random)")
     parser.add_argument("--out", type=Path, help="record file (default matches/<time>.jsonl)")
     return parser
@@ -141,7 +140,11 @@ def _header(a: Engine, b: Engine, budget: Budget, seed: int, pairs: int) -> dict
             for engine in (a, b)
         },
         "runner": _runner_commit(),
-        "budget": {budget.flag.removeprefix("--"): budget.value},
+        "budget": {
+            name: limit
+            for name, limit in (("time", budget.time), ("sims", budget.sims))
+            if limit is not None
+        },
         "seed": seed,
         "pairs": pairs,
     }

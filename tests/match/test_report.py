@@ -8,8 +8,8 @@ from ox_zero_match.engines import Budget, Engine
 from ox_zero_match.report import progress_line, summary_text, verdict
 from ox_zero_match.stats import Summary
 
-A = Engine("A", ("ox-zero",), Budget("--time", 1000))
-B = Engine("B", ("uvx", "--from", "x y", "ox-zero"), Budget("--time", 1000))
+A = Engine("A", ("ox-zero",), Budget(time=1000))
+B = Engine("B", ("uvx", "--from", "x y", "ox-zero"), Budget(time=1000))
 
 
 def summary(elo=79.8, interval=(40.1, 121.5), score=0.613) -> Summary:
@@ -56,7 +56,7 @@ def test_summary_text() -> None:
 
 
 def test_summary_of_an_unfinished_match_with_sims() -> None:
-    a = Engine("A", ("ox-zero",), Budget("--sims", 800))
+    a = Engine("A", ("ox-zero",), Budget(sims=800))
     partial = Summary(1, 0, 0, None, None, None)
     text = summary_text(a, B, {"A": None, "B": None}, partial, 100, Path("m.jsonl"))
     assert "Games    1 of 200 (0 pairs), 800 sims per move\n" in text
@@ -97,3 +97,9 @@ def test_infinite_elo_is_spelled_out() -> None:
     assert "Elo      −∞   95% interval −∞ … −50.0\n" in summary_text(
         A, B, {"A": None, "B": None}, lost, 100, Path("m")
     )
+
+
+def test_summary_names_both_limits() -> None:
+    a = Engine("A", ("ox-zero",), Budget(time=1000, sims=800))
+    text = summary_text(a, B, {"A": None, "B": None}, summary(), 100, Path("m"))
+    assert "Games    200 (100 pairs), 800 sims or 1000 ms per move, whichever comes first\n" in text
