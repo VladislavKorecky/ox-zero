@@ -12,32 +12,39 @@ It answers whether a change made the engine better: a new algorithm against the 
 
 The match runner is its own top-level package, `ox_zero_match`, started with `python -m ox_zero_match`. It is not part of the shipped distribution.
 
-- **Contestants are commands.** Each engine is a command line, such as a local build or a tagged release run by uv, and the runner talks to it only through the [CLI](cli.md) protocol. That measures each build end to end, and any program that speaks the protocol can play.
+- **Contestants are commits.** Each engine is a commit of this repository, built as it was committed (see [engines](#engines)), and the runner talks to it only through the [CLI](cli.md) protocol. That measures each build end to end.
 - **The rules come from the game layer.** The runner imports `ox_zero.game` to check every move and decide when a game ends. Asking `ox-zero status` instead would trust a build of the program being tested.
 
 ## Usage
 
 ```
-uv run python -m ox_zero_match \
-  --engine-a "uvx --from git+https://github.com/VladislavKorecky/ox-zero@v0.2.0 ox-zero" \
-  --engine-b "uvx --from git+https://github.com/VladislavKorecky/ox-zero@v0.1.0 ox-zero" \
-  --pairs 100
+uv run python -m ox_zero_match --engine-a HEAD --engine-b v0.3.0 --pairs 100
 ```
 
 | Flag | Meaning | Default |
 |---|---|---|
-| `--engine-a CMD`, `--engine-b CMD` | The engines' commands, split like a shell line. | required |
+| `--engine-a REF`, `--engine-b REF` | The engines' git refs: a tag, branch, commit hash or expression such as `HEAD~1`. | required |
 | `--pairs N` | Openings to play, each twice; at most 2,492. | required |
 | `--time MS` | Milliseconds per move. | 1000 when no limit is given |
 | `--sims K` | Simulations per move. With `--time` too, the engine stops at whichever it reaches first. | none |
 | `--seed INT` | Match seed, at least 0. | random |
 | `--out PATH` | Record file. It must not exist yet, so no record is ever overwritten. | `matches/<UTC time>.jsonl` |
 
+## Engines
+
+The runner must be started from a git checkout of this repository, and it needs uv. Before the match starts, it prepares each engine in three steps:
+
+1. **Resolve.** git turns the ref into a full commit hash, once, so a branch that moves during the match doesn't change the engine. A ref that names no commit is a usage error, and so is an ambiguous one, such as a tag and a branch of the same name: git would pick one silently, so the runner asks for the full name instead, such as `refs/tags/v0.3.0`. Branches and tags are read from the local repository, which the runner doesn't fetch, so a local `main` can be behind `origin/main`.
+2. **Install.** The commit's files are exported from git into `builds/<commit>/`, and `uv sync --locked --no-dev --no-editable` installs it there with the dependencies from its own lockfile. A build already there is reused. `builds/` is ignored by git and can be deleted at any time.
+3. **Run.** Every move runs the build's `ox-zero` program directly, with no uv or network in between.
+
+Only commits play. When an engine is the checked-out commit and the working tree has uncommitted changes, the runner warns that the changes don't play: commit them to test them.
+
 ## Output
 
 Results are reported from engine A's point of view.
 
-While the match runs, a progress line on stderr is redrawn after every game. It shows a bar, the games played, A's wins–draws–losses, the Elo difference so far and an estimate of the time left, from the average game so far. It is drawn only when stderr is a terminal, so a log of the run stays clean.
+Before the match, stderr names each engine's ref and short commit, such as `engine A: HEAD at 5568d98`. While the match runs, a progress line on stderr is redrawn after every game. It shows a bar, the games played, A's wins–draws–losses, the Elo difference so far and an estimate of the time left, from the average game so far. It is drawn only when stderr is a terminal, so a log of the run stays clean.
 
 ```
 [███████░░░░░░░░░░░░░]  74/200 games  A 41–5–28  Elo +62  ~18m left
@@ -46,8 +53,8 @@ While the match runs, a progress line on stderr is redrawn after every game. It 
 At the end, including after an abort, a summary goes to stdout:
 
 ```
-A        ox-zero 0.3.0  (ox-zero)
-B        unknown  (uvx --from git+https://github.com/VladislavKorecky/ox-zero@v0.2.0 ox-zero)
+A        ox-zero 0.3.0  (HEAD at 5568d98)
+B        unknown  (v0.2.0 at 2dd0edc)
 
 Games    200 (100 pairs), 1000 ms per move
 A        118 wins, 9 draws, 73 losses  (score 0.613)
@@ -57,7 +64,7 @@ Verdict  A is stronger
 Record   matches/20261217T143000Z.jsonl
 ```
 
-- Each engine is shown with what its `--version` printed (`unknown` without it) and its command.
+- Each engine is shown with what its `--version` printed (`unknown` without it), its ref and its short commit.
 - An unfinished match shows `Games 37 of 200`.
 - The **verdict** reads the 95% interval: `A is stronger` when it lies above 0, `B is stronger` when below, `no clear difference` when it contains 0, and `too few pairs to tell` before there is an interval.
 
@@ -71,7 +78,7 @@ Record   matches/20261217T143000Z.jsonl
   - A match draws its openings from these 2,492 at random, each equally likely, without repeats, so even a few pairs spread across the whole board. Each drawn opening is played in one of its 8 orientations, chosen at random, so no orientation of the board is favoured.
   - Whether an engine evaluates symmetric positions alike is a separate question, outside the match runner.
 - **Seeds.** The match seed draws the openings, their orientations and a seed for every game, and each game's seed draws the `--seed` of each of its moves. With `--sims`, a game replays exactly from its seed. With `--time`, it doesn't, and the record's move list is what happened.
-- **Failures.** If an engine can't be started, crashes, answers with an error or plays an illegal move, the match stops with exit code 1 and the message names the engine and its command. A record that can't be written stops it the same way. Ctrl-C stops it too, with exit code 130. Either way, the games finished so far stay in the record and the summary. A game whose pair partner never finished counts in the wins, draws and losses but not in the pair statistics.
+- **Failures.** If an engine can't be built, it stops before the record is created, with exit code 1. If an engine can't be started, crashes, answers with an error or plays an illegal move, the match stops with exit code 1 and the message names the engine, its ref and its commit. A record that can't be written stops it the same way. Ctrl-C stops it too, with exit code 130. Either way, the games finished so far stay in the record and the summary. A game whose pair partner never finished counts in the wins, draws and losses but not in the pair statistics.
 
 ## Statistics
 
@@ -91,11 +98,12 @@ The first line describes the match:
 
 ```
 {"type": "match", "started": "2026-12-16T12:58:56+00:00",
- "engines": {"A": {"command": ["uvx", …], "version": "ox-zero 0.3.0"}, "B": {…}},
+ "engines": {"A": {"ref": "HEAD", "commit": "5568d98…", "version": "ox-zero 0.3.0"}, "B": {…}},
  "runner": {"commit": "18e2181…", "dirty": false},
  "budget": {"time": 1000}, "seed": 1, "pairs": 100}
 ```
 
+- `ref` is the engine's ref as given and `commit` the full hash it named when the match started.
 - `version` is what the engine's `--version` prints, or `null` for builds without it (`v0.1.0` and `v0.2.0`).
 - `runner` is the git commit of the runner's source and whether `src/`, which holds the runner and the game rules it uses, had uncommitted changes. Both are `null` outside a git checkout.
 
