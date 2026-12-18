@@ -22,7 +22,7 @@ OPENED = play(play(empty_position(12), 0), 1)  # X 0,0 and O 0,1
 
 
 def fake(mode: str) -> Engine:
-    return Engine("A", (*FAKE, mode), Budget(time=50))
+    return Engine("A", (*FAKE, mode), Budget(time=50), f"fake {mode}")
 
 
 def test_move_command_sends_the_board_and_asks_for_a_bare_json_move() -> None:
@@ -40,11 +40,11 @@ def test_move_command_passes_both_limits_when_both_are_set() -> None:
 
 
 def test_plays_the_real_engine() -> None:
-    assert 2 <= ask_move(Engine("A", OX_ZERO, Budget(sims=1)), OPENED, seed=1) < 144
+    assert 2 <= ask_move(Engine("A", OX_ZERO, Budget(sims=1), "dev"), OPENED, seed=1) < 144
 
 
 def test_reads_the_version() -> None:
-    real = Engine("A", OX_ZERO, Budget(sims=1))
+    real = Engine("A", OX_ZERO, Budget(sims=1), "dev")
     assert engine_version(real) == f"ox-zero {version('ox-zero')}"
     assert engine_version(fake("first")) == "fake 1.0"
 
@@ -66,25 +66,24 @@ def test_fake_first_mode_works() -> None:
         ("offboard", "12,0"),
     ],
 )
-def test_failures_name_the_engine_and_command(mode: str, message: str) -> None:
+def test_failures_name_the_engine_and_its_label(mode: str, message: str) -> None:
     with pytest.raises(EngineError) as raised:
         ask_move(fake(mode), OPENED, seed=0)
     text = str(raised.value)
-    assert text.startswith("engine A")
-    assert mode in text  # the command is part of the message
+    assert text.startswith(f"engine A (fake {mode})")
     assert message in text
 
 
 def test_a_command_that_cannot_start_is_an_engine_error() -> None:
-    engine = Engine("B", ("no-such-ox-zero-binary",), Budget(sims=1))
+    engine = Engine("B", ("no-such-ox-zero-binary",), Budget(sims=1), "v9 at 0000000")
     assert engine_version(engine) is None
-    with pytest.raises(EngineError, match="engine B .*no-such-ox-zero-binary"):
+    with pytest.raises(EngineError, match=r"engine B \(v9 at 0000000\)"):
         ask_move(engine, OPENED, seed=0)
 
 
 def test_output_that_is_not_utf8_is_an_engine_error() -> None:
     script = "import sys; sys.stdout.buffer.write(b'\\xe9')"
-    engine = Engine("A", (sys.executable, "-c", script), Budget(sims=1))
+    engine = Engine("A", (sys.executable, "-c", script), Budget(sims=1), "dev")
     assert engine_version(engine) == "�"
     with pytest.raises(EngineError, match="engine A"):
         ask_move(engine, OPENED, seed=0)
@@ -92,5 +91,5 @@ def test_output_that_is_not_utf8_is_an_engine_error() -> None:
 
 def test_a_multi_line_version_keeps_its_first_line() -> None:
     script = "print(); print('ox-zero 9.9.9'); print('built from abc123')"
-    engine = Engine("A", (sys.executable, "-c", script + " #"), Budget(sims=1))
+    engine = Engine("A", (sys.executable, "-c", script + " #"), Budget(sims=1), "dev")
     assert engine_version(engine) == "ox-zero 9.9.9"
