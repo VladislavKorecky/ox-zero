@@ -75,9 +75,10 @@ class Report:
 class EngineClient:
     """Runs one `ox-zero` process per request.
 
-    `command` is the program and any leading arguments, such as `["uvx", "ox-zero@0.2.0"]`,
-    so older builds can be used. Each process gets a process group of its own, and a
-    cancelled request kills the whole group, so a wrapper's engine child goes with it.
+    `command` is the program and any leading arguments, such as the `ox-zero` of a release
+    installed in the cache, so older builds can be used. Each process gets a process group of
+    its own, and a cancelled request kills the whole group, so a wrapper's engine child goes
+    with it.
     """
 
     command: list[str]
