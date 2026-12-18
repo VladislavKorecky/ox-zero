@@ -118,7 +118,10 @@ def _extract(repo: Path, commit: str, destination: Path) -> None:
             unreadable: tarfile.TarError | None = error
         else:
             unreadable = None
-        # Unread output would leave git blocked on a full pipe; closing it lets git exit.
+        if unreadable is None:
+            process.stdout.read()  # the padding git writes after the end-of-archive marker
+        # After a failure, unread output would leave git blocked on a full pipe; closing it
+        # lets git exit. After a success, git has written everything, so closing is harmless.
         process.stdout.close()
         stderr = process.stderr.read().decode(errors="replace") if process.stderr else ""
     # git's message explains its own failure; a silent git died of the pipe closed above.
