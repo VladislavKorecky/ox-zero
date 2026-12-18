@@ -1,17 +1,30 @@
 """Starts the TUI: `ox-zero-tui` or `python -m ox_zero_tui`."""
 
 import argparse
-import shlex
+import os
 import sys
+from pathlib import Path
+
+from ox_zero_tui.releases import (
+    ReleaseError,
+    cache_folder,
+    install_release,
+    is_installed,
+    release_version,
+)
 
 DEFAULT_ENGINE = "ox-zero"
 
 
 def engine_command(argv: list[str]) -> list[str]:
-    """The engine command from the flags, split like a shell line.
+    """The engine command from the flags (docs/design/tui.md#starting-it).
 
-    An empty or malformed command, or an unknown flag, is a usage error: argparse prints it
-    and exits with code 2.
+    `--engine` names an existing file, run as the engine, or else a release version, which
+    is installed into the cache on first use. Without it, `ox-zero` from the PATH runs.
+
+    A value that is neither, a file that isn't executable or an unknown flag is a usage
+    error: argparse prints it and exits with code 2. A release that can't be installed
+    exits with code 1.
     """
     parser = argparse.ArgumentParser(
         prog="ox-zero-tui",
@@ -20,18 +33,32 @@ def engine_command(argv: list[str]) -> list[str]:
     )
     parser.add_argument(
         "--engine",
-        default=DEFAULT_ENGINE,
-        metavar="CMD",
-        help=f"the engine's command, split like a shell line (default {DEFAULT_ENGINE})",
+        metavar="PATH|VERSION",
+        help=(
+            "the engine: a program file, or a release such as 0.2.0, downloaded once "
+            f"(default {DEFAULT_ENGINE} from the PATH)"
+        ),
     )
     text = parser.parse_args(argv).engine
+    if text is None:
+        return [DEFAULT_ENGINE]
+    path = Path(text)
+    if path.is_file():
+        if not os.access(path, os.X_OK):
+            parser.error(f"--engine: {text} is not executable")
+        # Absolute, so a bare name such as `my-build` runs this file, not one on the PATH.
+        return [str(path.absolute())]
+    version = release_version(text)
+    if version is None:
+        parser.error(f"--engine: {text!r} is neither an existing file nor a version such as 0.2.0")
+    cache = cache_folder()
+    if not is_installed(version, cache):
+        print(f"installing ox-zero {version} into {cache / version} …", file=sys.stderr)
     try:
-        command = shlex.split(text)
-    except ValueError as error:
-        parser.error(f"--engine: {error}")
-    if not command:
-        parser.error("--engine: the command is empty")
-    return command
+        return [str(install_release(version, cache))]
+    except ReleaseError as error:
+        print(f"ox-zero-tui: {error}", file=sys.stderr)
+        raise SystemExit(1) from error
 
 
 def main(argv: list[str] | None = None) -> None:

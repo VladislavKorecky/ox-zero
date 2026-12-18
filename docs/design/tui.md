@@ -15,13 +15,20 @@ ox-zero-tui
 
 ## Starting it
 
-`--engine CMD` sets the command the TUI runs as its engine. The text is split into the program and its arguments by shell quoting rules, so an argument containing spaces must be quoted. It defaults to `ox-zero`, the command found on the `PATH`, which after the install above is the wheel's own. Any build that speaks the protocol can be analysed, such as an older release:
+`--engine` picks the build the TUI runs as its engine. Its value is read in this order:
+
+1. **A local build:** a path to an existing file runs that program. The path is taken as written, with no shell splitting, and a file that isn't executable is a usage error.
+2. **A release:** otherwise a version such as `0.2.0` or `v0.2.0` runs that GitHub release. On first use, the TUI downloads the release's wheel and installs it with uv into `~/.cache/ox-zero/releases/<version>` (under `$XDG_CACHE_HOME` when that is set), saying so on stderr. Later runs reuse the install, with no network. An interrupted install is redone, and so is one whose Python has since been removed. Two TUIs starting the same release at once install it only once. uv is needed only for this. A release that can't be installed, such as a version with no release, exits with code 1.
+3. **Anything else** is a usage error with exit code 2.
+
+Without `--engine`, the TUI runs `ox-zero` from the `PATH`, which after the install above is the wheel's own.
 
 ```
-ox-zero-tui --engine "uvx --from git+https://github.com/VladislavKorecky/ox-zero@v0.2.0 ox-zero"
+ox-zero-tui --engine 0.2.0
+ox-zero-tui --engine .venv/bin/ox-zero
 ```
 
-An empty or malformed command, or an unknown flag, is a usage error with exit code 2. Flags must be spelled in full: an abbreviation such as `--eng` is an unknown flag. The command is fixed for the session; comparing builds means running one TUI per build.
+An unknown flag is a usage error too. Flags must be spelled in full: an abbreviation such as `--eng` is an unknown flag. The engine is fixed for the session; comparing builds means running one TUI per build. Deleting the cache folder is safe: a release is downloaded again when it's next used.
 
 ## State
 
@@ -36,7 +43,7 @@ Every game starts from the CLI's default position, the empty 12×12 board.
 
 ## Engine processes
 
-Every request is a fresh `ox-zero` process, as the [CLI](cli.md) prescribes. Each runs in a process group of its own, and a request that is no longer wanted, such as the analysis of a position that is no longer shown, is ended by killing the whole group with SIGKILL. The group catches a wrapper's engine child too, as with `uvx ox-zero@…`. SIGKILL rather than the engine's graceful stop, because nobody reads the final answer of a replaced search.
+Every request is a fresh `ox-zero` process, as the [CLI](cli.md) prescribes. Each runs in a process group of its own, and a request that is no longer wanted, such as the analysis of a position that is no longer shown, is ended by killing the whole group with SIGKILL. The group catches the engine's children too, such as when a local build is a wrapper script. SIGKILL rather than the engine's graceful stop, because nobody reads the final answer of a replaced search.
 
 ## Layout
 
