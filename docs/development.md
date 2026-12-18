@@ -13,17 +13,8 @@ uv sync
 ## Layout
 
 - `src/ox_zero/`: the engine, one subpackage per layer of the [architecture](design/architecture.md#layers): `game`, `ai` and `cli`.
-- `src/ox_zero_tui/`: the [TUI](design/tui.md), a separate package that talks to the engine only through the `ox-zero` command.
 - `src/ox_zero_match/`: the [match runner](design/match-runner.md), which plays engine builds against each other. It isn't shipped in the distribution.
 - `tests/`: the pytest suite.
-
-## Running the TUI
-
-The dev environment includes the `tui` extra, and the TUI runs the editable `ox-zero` from the environment:
-
-```
-uv run ox-zero-tui
-```
 
 ## Tests
 
