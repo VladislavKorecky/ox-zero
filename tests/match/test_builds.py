@@ -175,6 +175,30 @@ def test_a_commit_missing_from_the_repo_is_a_build_error(tmp_path, repo) -> None
     assert list((tmp_path / "builds").iterdir()) == []
 
 
+def test_an_unsafe_archive_fails_instead_of_hanging(tmp_path, repo) -> None:
+    import threading
+
+    clone = tmp_path / "clone"
+    git(tmp_path, "clone", "-q", str(repo["path"]), str(clone))
+    (clone / "a_link").symlink_to("/etc/passwd")  # refused by the tar data filter
+    (clone / "z_big").write_bytes(os.urandom(1 << 20))  # more than a pipe holds
+    commit = commit_all(clone, "unsafe")
+    raised: list[BaseException] = []
+
+    def attempt() -> None:
+        try:
+            install(clone, commit, tmp_path / "builds")
+        except BaseException as error:
+            raised.append(error)
+
+    thread = threading.Thread(target=attempt, daemon=True)
+    thread.start()
+    thread.join(timeout=30)
+    assert not thread.is_alive(), "install hung"
+    assert len(raised) == 1 and isinstance(raised[0], BuildError)
+    assert "a_link" in str(raised[0])  # the filter's reason, not git's broken pipe
+
+
 def test_a_failed_build_leaves_no_partial_source_behind(tmp_path, repo, monkeypatch) -> None:
     import ox_zero_match.builds as builds_module
 

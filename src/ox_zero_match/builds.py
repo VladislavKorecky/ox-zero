@@ -118,11 +118,14 @@ def _extract(repo: Path, commit: str, destination: Path) -> None:
             unreadable: tarfile.TarError | None = error
         else:
             unreadable = None
+        # Unread output would leave git blocked on a full pipe; closing it lets git exit.
+        process.stdout.close()
         stderr = process.stderr.read().decode(errors="replace") if process.stderr else ""
-    if process.returncode != 0:
+    # git's message explains its own failure; a silent git died of the pipe closed above.
+    if process.returncode != 0 and (stderr.strip() or unreadable is None):
         raise OSError(f"git archive failed: {stderr.strip()}")
     if unreadable is not None:
-        raise OSError(f"git archive gave an unreadable archive: {unreadable}")
+        raise OSError(f"could not unpack the archive: {unreadable}")
 
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str] | None:
