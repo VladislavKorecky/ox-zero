@@ -8,8 +8,8 @@ from ox_zero.game import Position, Result, legal_moves
 from ox_zero_match.engines import Budget, Engine, EngineError
 from ox_zero_match.games import play_game, play_match
 
-A = Engine("A", ("engine-a",), Budget(sims=1))
-B = Engine("B", ("engine-b",), Budget(sims=1))
+A = Engine("A", ("engine-a",), Budget(sims=1), "a")
+B = Engine("B", ("engine-b",), Budget(sims=1), "b")
 
 
 def scripted(scripts: dict[str, list[int]], seeds: dict[str, list[int]]) -> Callable:
@@ -42,7 +42,7 @@ def test_plays_from_the_opening_until_a_pattern() -> None:
 
 def test_an_occupied_cell_fails_the_engine_that_played_it() -> None:
     ask = scripted({"A": [12], "B": [12]}, {})
-    with pytest.raises(EngineError, match=r"engine B \(engine-b\).*occupied"):
+    with pytest.raises(EngineError, match=r"engine B \(b\).*occupied"):
         play_game(A, B, opening=(0, 24), seed=0, ask=ask)
 
 

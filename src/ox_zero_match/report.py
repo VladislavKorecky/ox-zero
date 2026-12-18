@@ -2,7 +2,6 @@
 (docs/design/match-runner.md#output). Results are from engine A's point of view."""
 
 import math
-import shlex
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -71,7 +70,7 @@ def summary_text(
         elo = f"{_elo(summary.elo)}   95% interval {_elo(low)} … {_elo(high)}"
     lines = [
         *(
-            f"{engine.name:<8} {versions[engine.name] or 'unknown'}  ({shlex.join(engine.command)})"
+            f"{engine.name:<8} {versions[engine.name] or 'unknown'}  ({engine.label})"
             for engine in (a, b)
         ),
         "",

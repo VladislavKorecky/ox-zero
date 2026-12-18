@@ -5,7 +5,6 @@ import json
 import os
 import random
 import secrets
-import shlex
 import subprocess
 import sys
 import time
@@ -14,6 +13,7 @@ from pathlib import Path
 from typing import TextIO
 
 from ox_zero.game import SCORE_FOR_X, to_row_col
+from ox_zero_match.builds import BuildError, RefError, install, repo_root, resolve, uncommitted_head
 from ox_zero_match.engines import Budget, Engine, EngineError, engine_version
 from ox_zero_match.games import BOARD_SIZE, Game, play_match
 from ox_zero_match.openings import draw_openings
@@ -24,14 +24,12 @@ DEFAULT_TIME_MS = 1000
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run a match and return the exit code: 0 when it finishes, 1 when an engine fails or the
-    record can't be written, and 130 when it is interrupted."""
+    """Run a match and return the exit code: 0 when it finishes, 1 when an engine can't be
+    built or fails or the record can't be written, and 130 when it is interrupted."""
     parser = _parser()
     args = parser.parse_args(argv)
     no_limit = args.time is None and args.sims is None
     budget = Budget(DEFAULT_TIME_MS if no_limit else args.time, args.sims)
-    a = Engine("A", _command(parser, "--engine-a", args.engine_a), budget)
-    b = Engine("B", _command(parser, "--engine-b", args.engine_b), budget)
     seed = secrets.randbits(63) if args.seed is None else args.seed
     rng = random.Random(seed)
     try:
@@ -42,8 +40,19 @@ def main(argv: list[str] | None = None) -> int:
     out = args.out or Path("matches") / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}.jsonl"
     if out.exists():
         parser.error(f"--out: {out} already exists")
+    refs = {"A": args.engine_a, "B": args.engine_b}
+    repo, commits = _resolve_refs(parser, refs)
+    labels = {name: f"{refs[name]} at {commits[name][:7]}" for name in refs}
+    for name, label in labels.items():
+        print(f"engine {name}: {label}", file=sys.stderr)
+    _warn_about_uncommitted_changes(repo, commits)
     try:
-        header = _header(a, b, budget, seed, args.pairs)  # before the record file dirties the tree
+        a, b = (_built_engine(repo, name, commits[name], budget, labels[name]) for name in "AB")
+        # The header comes before the record file exists, so the file can't dirty the tree.
+        header = _header(a, b, refs, commits, budget, seed, args.pairs)
+    except BuildError as error:
+        print(f"match aborted: {error}", file=sys.stderr)
+        return 1
     except KeyboardInterrupt:
         print("match aborted: interrupted", file=sys.stderr)
         return 130
@@ -77,15 +86,48 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _command(parser: argparse.ArgumentParser, flag: str, text: str) -> tuple[str, ...]:
-    """An engine's command line split like a shell line; a usage error if malformed or empty."""
+def _resolve_refs(
+    parser: argparse.ArgumentParser, refs: dict[str, str]
+) -> tuple[Path, dict[str, str]]:
+    """The git checkout the runner runs from, and the commit each engine's ref names in it.
+
+    A runner outside a git checkout, or a ref that names no single commit, is a usage error.
+    """
+    repo = repo_root(Path(__file__).parent)
+    if repo is None:
+        parser.error("the match runner must run from a git checkout of ox-zero")
+    commits = {}
+    for name, ref in refs.items():
+        try:
+            commits[name] = resolve(repo, ref)
+        except RefError as error:
+            parser.error(f"--engine-{name.lower()}: {error}")
+    return repo, commits
+
+
+def _warn_about_uncommitted_changes(repo: Path, commits: dict[str, str]) -> None:
+    """Warn about each engine that is the checked-out commit while the working tree has
+    uncommitted changes, as only the commit plays."""
+    head = uncommitted_head(repo)
+    for name, commit in commits.items():
+        if commit == head:
+            print(
+                f"warning: engine {name} is the checked-out commit; "
+                "uncommitted changes don't play in the match",
+                file=sys.stderr,
+            )
+
+
+def _built_engine(repo: Path, name: str, commit: str, budget: Budget, label: str) -> Engine:
+    """The engine `name`, running its commit's build from the checkout's builds folder.
+
+    Raises BuildError, naming the engine, if the commit can't be installed.
+    """
     try:
-        command = tuple(shlex.split(text))
-    except ValueError as error:
-        parser.error(f"{flag}: {error}")
-    if not command:
-        parser.error(f"{flag}: the command is empty")
-    return command
+        program = install(repo, commit, repo / "builds")
+    except BuildError as error:
+        raise BuildError(f"engine {name} ({label}) could not be built: {error}") from error
+    return Engine(name, (str(program),), budget, label)
 
 
 def _score_for_a(game: Game) -> float:
@@ -99,8 +141,18 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m ox_zero_match", description="Play two engine builds against each other."
     )
-    parser.add_argument("--engine-a", required=True, metavar="CMD", help="engine A's command")
-    parser.add_argument("--engine-b", required=True, metavar="CMD", help="engine B's command")
+    parser.add_argument(
+        "--engine-a",
+        required=True,
+        metavar="REF",
+        help="engine A's git ref, such as HEAD or v0.3.0",
+    )
+    parser.add_argument(
+        "--engine-b",
+        required=True,
+        metavar="REF",
+        help="engine B's git ref, such as HEAD or v0.3.0",
+    )
     parser.add_argument("--pairs", required=True, type=_positive, help="openings to play twice")
     parser.add_argument(
         "--time",
@@ -130,13 +182,28 @@ def _positive(text: str) -> int:
     return value
 
 
-def _header(a: Engine, b: Engine, budget: Budget, seed: int, pairs: int) -> dict:
-    """The match record's first line: everything needed to reproduce and identify the match."""
+def _header(
+    a: Engine,
+    b: Engine,
+    refs: dict[str, str],
+    commits: dict[str, str],
+    budget: Budget,
+    seed: int,
+    pairs: int,
+) -> dict:
+    """The match record's first line: everything needed to reproduce and identify the match.
+
+    refs and commits map each engine's name to the ref it was given as and the commit that
+    ref named."""
     return {
         "type": "match",
         "started": datetime.now(UTC).isoformat(timespec="seconds"),
         "engines": {
-            engine.name: {"command": list(engine.command), "version": engine_version(engine)}
+            engine.name: {
+                "ref": refs[engine.name],
+                "commit": commits[engine.name],
+                "version": engine_version(engine),
+            }
             for engine in (a, b)
         },
         "runner": _runner_commit(),

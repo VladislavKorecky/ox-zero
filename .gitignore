@@ -231,3 +231,6 @@ CLAUDE.local.md
 
 # Match records
 matches/
+
+# Engine builds of the match runner, one folder per commit
+builds/

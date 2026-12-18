@@ -1,7 +1,6 @@
 """Engines as commands: asking a build for moves through the CLI protocol (docs/design/cli.md)."""
 
 import json
-import shlex
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -24,11 +23,13 @@ class Budget:
 
 @dataclass(frozen=True)
 class Engine:
-    """One contestant: a name for reports, the command that runs it and its budget per move."""
+    """One contestant: a name for reports, the command that runs it, its budget per move and
+    a label saying which build it is, such as `v0.3.0 at 21d9c59`."""
 
     name: str
     command: tuple[str, ...]
     budget: Budget
+    label: str
 
 
 _CELL_TEXT = {Mark.X: "X", Mark.O: "O", Mark.EMPTY: "_"}
@@ -100,8 +101,8 @@ def engine_version(engine: Engine) -> str | None:
 
 
 def engine_error(engine: Engine, problem: str) -> EngineError:
-    """An EngineError naming the engine and its command."""
-    return EngineError(f"engine {engine.name} ({shlex.join(engine.command)}) {problem}")
+    """An EngineError naming the engine and its build."""
+    return EngineError(f"engine {engine.name} ({engine.label}) {problem}")
 
 
 def _is_move(value: object) -> bool:
