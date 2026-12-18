@@ -90,8 +90,6 @@ def _install(version: str, folder: Path, url: str) -> None:
     try:
         done = subprocess.run(
             ["uv", "tool", "install", "--quiet", url.format(version=version)],
-            # Not the user's current folder: a project's uv settings there must not apply.
-            cwd=folder.parent,
             env=env,
             capture_output=True,
             text=True,

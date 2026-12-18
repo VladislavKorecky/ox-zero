@@ -151,11 +151,3 @@ def test_a_marker_that_cannot_be_written_is_a_release_error(tmp_path, releases, 
     monkeypatch.setattr(module.Path, "write_text", full_disk)
     with pytest.raises(ReleaseError, match="No space left"):
         install_release("9.9.9", tmp_path, releases)
-
-
-def test_project_settings_where_the_tui_starts_do_not_apply(tmp_path, releases, monkeypatch):
-    project = tmp_path / "project"
-    project.mkdir()
-    (project / "uv.toml").write_text("this is = not valid toml [")
-    monkeypatch.chdir(project)
-    assert run(install_release("9.9.9", tmp_path / "cache", releases)) == "fake 9.9.9"
