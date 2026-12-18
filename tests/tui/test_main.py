@@ -86,7 +86,9 @@ def test_a_release_that_cannot_be_installed_exits_with_1(capsys, installs) -> No
     assert "no release 6.6.6" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("text", ["", "   ", "latest", "uvx ox-zero@0.2.0", "no/such/file"])
+@pytest.mark.parametrize(
+    "text", ["", "   ", "latest", "uvx ox-zero@0.2.0", "no/such/file", "~nosuchuser/ox-zero"]
+)
 def test_neither_a_file_nor_a_version_is_a_usage_error(text, capsys, installs) -> None:
     with pytest.raises(SystemExit) as exit_:
         engine_command(["--engine", text])

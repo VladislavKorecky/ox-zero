@@ -65,14 +65,12 @@ def install_release(version: str, cache: Path, url: str = RELEASE_URL) -> Path:
         return program
     try:
         cache.mkdir(parents=True, exist_ok=True)
-        lock = (cache / f"{version}.lock").open("w")
+        with (cache / f"{version}.lock").open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)  # released when the file closes
+            if not is_installed(version, cache):  # another TUI may have installed it meanwhile
+                _install(version, folder, url)
     except OSError as error:
-        raise ReleaseError(f"could not use the cache folder {cache}: {error}") from error
-    with lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)  # released when the file closes
-        if is_installed(version, cache):  # another TUI installed it while this one waited
-            return program
-        _install(version, folder, url)
+        raise ReleaseError(f"could not install release {version} in {cache}: {error}") from error
     return program
 
 
@@ -92,6 +90,8 @@ def _install(version: str, folder: Path, url: str) -> None:
     try:
         done = subprocess.run(
             ["uv", "tool", "install", "--quiet", url.format(version=version)],
+            # Not the user's current folder: a project's uv settings there must not apply.
+            cwd=folder.parent,
             env=env,
             capture_output=True,
             text=True,

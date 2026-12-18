@@ -42,7 +42,7 @@ def engine_command(argv: list[str]) -> list[str]:
     text = parser.parse_args(argv).engine
     if text is None:
         return [DEFAULT_ENGINE]
-    path = Path(text).expanduser()
+    path = Path(text)
     if path.is_file():
         if not os.access(path, os.X_OK):
             parser.error(f"--engine: {text} is not executable")

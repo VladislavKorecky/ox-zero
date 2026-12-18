@@ -134,5 +134,28 @@ def test_without_uv_the_error_says_uv_is_needed(tmp_path, releases, monkeypatch)
 
 def test_a_cache_that_cannot_be_created_is_a_release_error(tmp_path, releases) -> None:
     (tmp_path / "file").write_text("")
-    with pytest.raises(ReleaseError, match="cache folder"):
+    with pytest.raises(ReleaseError, match="9.9.9"):
         install_release("9.9.9", tmp_path / "file" / "cache", releases)
+
+
+def test_a_marker_that_cannot_be_written_is_a_release_error(tmp_path, releases, monkeypatch):
+    import ox_zero_tui.releases as module
+
+    real = Path.write_text
+
+    def full_disk(path, *args, **kwargs):
+        if path.name == ".installed":
+            raise OSError("No space left on device")
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(module.Path, "write_text", full_disk)
+    with pytest.raises(ReleaseError, match="No space left"):
+        install_release("9.9.9", tmp_path, releases)
+
+
+def test_project_settings_where_the_tui_starts_do_not_apply(tmp_path, releases, monkeypatch):
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "uv.toml").write_text("this is = not valid toml [")
+    monkeypatch.chdir(project)
+    assert run(install_release("9.9.9", tmp_path / "cache", releases)) == "fake 9.9.9"
