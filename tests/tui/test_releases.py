@@ -101,6 +101,25 @@ def test_an_interrupted_install_is_redone(tmp_path, releases) -> None:
     assert not (tmp_path / "9.9.9" / "leftover").exists()
 
 
+def test_a_release_whose_python_is_gone_is_reinstalled(tmp_path, releases) -> None:
+    program = install_release("9.9.9", tmp_path, releases)
+    python = tmp_path / "9.9.9" / "tools" / "ox-zero" / "bin" / "python"
+    python.unlink()
+    python.symlink_to(tmp_path / "no-such-python")  # as after the interpreter was removed
+    assert not is_installed("9.9.9", tmp_path)
+    assert install_release("9.9.9", tmp_path, releases) == program
+    assert run(program) == "fake 9.9.9"
+
+
+def test_concurrent_first_installs_both_succeed(tmp_path, releases) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(4) as pool:
+        programs = list(pool.map(lambda _: install_release("9.9.9", tmp_path, releases), range(4)))
+    assert len(set(programs)) == 1
+    assert run(programs[0]) == "fake 9.9.9"
+
+
 def test_an_unknown_release_is_an_error_naming_it(tmp_path, releases) -> None:
     with pytest.raises(ReleaseError, match="1.2.3"):
         install_release("1.2.3", tmp_path, releases)
@@ -111,3 +130,9 @@ def test_without_uv_the_error_says_uv_is_needed(tmp_path, releases, monkeypatch)
     monkeypatch.setenv("PATH", str(tmp_path / "empty"))
     with pytest.raises(ReleaseError, match="uv"):
         install_release("9.9.9", tmp_path, releases)
+
+
+def test_a_cache_that_cannot_be_created_is_a_release_error(tmp_path, releases) -> None:
+    (tmp_path / "file").write_text("")
+    with pytest.raises(ReleaseError, match="cache folder"):
+        install_release("9.9.9", tmp_path / "file" / "cache", releases)

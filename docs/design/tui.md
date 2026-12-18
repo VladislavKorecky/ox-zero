@@ -18,7 +18,7 @@ ox-zero-tui
 `--engine` picks the build the TUI runs as its engine. Its value is read in this order:
 
 1. **A local build:** a path to an existing file runs that program. The path is taken as written, with no shell splitting, and a file that isn't executable is a usage error.
-2. **A release:** otherwise a version such as `0.2.0` or `v0.2.0` runs that GitHub release. On first use, the TUI downloads the release's wheel and installs it with uv into `~/.cache/ox-zero/releases/<version>` (under `$XDG_CACHE_HOME` when that is set), saying so on stderr. Later runs reuse the install, with no network. An interrupted install is redone. uv is needed only for this. A release that can't be installed, such as a version with no release, exits with code 1.
+2. **A release:** otherwise a version such as `0.2.0` or `v0.2.0` runs that GitHub release. On first use, the TUI downloads the release's wheel and installs it with uv into `~/.cache/ox-zero/releases/<version>` (under `$XDG_CACHE_HOME` when that is set), saying so on stderr. Later runs reuse the install, with no network. An interrupted install is redone, and so is one whose Python has since been removed. Two TUIs starting the same release at once install it only once. uv is needed only for this. A release that can't be installed, such as a version with no release, exits with code 1.
 3. **Anything else** is a usage error with exit code 2.
 
 Without `--engine`, the TUI runs `ox-zero` from the `PATH`, which after the install above is the wheel's own.

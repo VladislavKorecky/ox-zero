@@ -1,6 +1,7 @@
 """Released engines: installing the wheel of a GitHub release into a cache folder of its own,
 so the TUI can analyse with an older build (docs/design/tui.md#starting-it)."""
 
+import fcntl
 import os
 import re
 import shutil
@@ -35,15 +36,26 @@ def cache_folder() -> Path:
 
 
 def is_installed(version: str, cache: Path) -> bool:
-    """Whether the release is fully installed in the cache."""
-    return (cache / version / _INSTALLED).exists()
+    """Whether the release is fully installed in the cache and still runnable: its install
+    finished, and its program and the Python it runs on, which lives outside the cache and
+    can be removed or upgraded away, still exist."""
+    folder = cache / version
+    return all(
+        path.exists()  # follows symlinks, so a dangling one counts as missing
+        for path in (
+            folder / _INSTALLED,
+            folder / "bin" / "ox-zero",
+            folder / "tools" / "ox-zero" / "bin" / "python",
+        )
+    )
 
 
 def install_release(version: str, cache: Path, url: str = RELEASE_URL) -> Path:
     """The `ox-zero` program of a release, installed into cache/<version> first if needed.
 
     uv installs the wheel as a tool of its own, which picks a Python the release supports.
-    A leftover of an interrupted install is removed and installed again.
+    A leftover of an interrupted install, or an install whose Python is gone, is removed and
+    installed again. A lock file per version keeps two TUIs from installing it at once.
 
     Raises ReleaseError if uv is missing or the release can't be downloaded or installed.
     """
@@ -51,6 +63,25 @@ def install_release(version: str, cache: Path, url: str = RELEASE_URL) -> Path:
     program = folder / "bin" / "ox-zero"
     if is_installed(version, cache):
         return program
+    try:
+        cache.mkdir(parents=True, exist_ok=True)
+        lock = (cache / f"{version}.lock").open("w")
+    except OSError as error:
+        raise ReleaseError(f"could not use the cache folder {cache}: {error}") from error
+    with lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)  # released when the file closes
+        if is_installed(version, cache):  # another TUI installed it while this one waited
+            return program
+        _install(version, folder, url)
+    return program
+
+
+def _install(version: str, folder: Path, url: str) -> None:
+    """Install the release into `folder` afresh, marking it installed once it is complete.
+
+    Raises ReleaseError if uv is missing or the install fails.
+    """
+    program = folder / "bin" / "ox-zero"
     shutil.rmtree(folder, ignore_errors=True)
     env = {
         **os.environ,
@@ -74,4 +105,3 @@ def install_release(version: str, cache: Path, url: str = RELEASE_URL) -> Path:
         shutil.rmtree(folder, ignore_errors=True)
         raise ReleaseError(f"could not install release {version}: {done.stderr.strip()}")
     (folder / _INSTALLED).write_text("")
-    return program
