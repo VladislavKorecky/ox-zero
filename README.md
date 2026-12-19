@@ -32,6 +32,7 @@ X wins at once with 5,8, completing `X O X`. `--format json` gives the same answ
 - [Architecture](docs/architecture.md): what the program is on the inside, its stateless contract, and how it is distributed.
 - [Engines](docs/engines/README.md): named engines, what a name promises, fingerprints and retiring, and how each engine plays.
 - [CLI](docs/cli.md): the `ox-zero` command: commands, flags, position and move formats, output and error codes.
+- [Training](docs/training.md): how networks learn through self-play, and the training data.
 - [Match runner](docs/match-runner.md): playing engines from two commits against each other: openings, statistics and match records.
 - [Development](docs/development.md): setting up the repository, running tests and lint, CI and releases.
 
