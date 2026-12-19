@@ -12,7 +12,7 @@ uv sync
 
 ## Layout
 
-- `src/ox_zero/`: the engine, one subpackage per layer of the [architecture](architecture.md#layers): `game`, `ai` and `cli`.
+- `src/ox_zero/`: the engine, one subpackage per layer of the [architecture](architecture.md#layers) it implements itself: `ai` and `cli`. The rules come from [oxox-lib](https://github.com/VladislavKorecky/oxox-lib), imported as `oxox`.
 - `src/ox_zero_match/`: the [match runner](match-runner.md), which plays engine builds against each other. It isn't shipped in the distribution.
 - `tests/`: the pytest suite. `tests/fingerprints/` holds each engine's [fingerprint](engines.md#fingerprints) and the script that writes them.
 

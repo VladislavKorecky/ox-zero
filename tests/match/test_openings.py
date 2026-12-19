@@ -2,8 +2,8 @@
 (docs/match-runner.md#games)."""
 
 import pytest
+from oxox import Result, empty_position, legal_moves, play
 
-from ox_zero.game import Result, empty_position, legal_moves, play
 from ox_zero_match.openings import allowed_openings, draw_openings
 
 

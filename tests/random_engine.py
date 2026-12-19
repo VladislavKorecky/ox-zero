@@ -4,8 +4,9 @@ CLI tests use it in place of the shipped engine: it is fast and its answers are 
 
 import random
 
+from oxox import Position, legal_moves
+
 from ox_zero.ai import Engine, Search, Snapshot
-from ox_zero.game import Position, legal_moves
 
 
 class RandomEngine(Engine):

@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
-from ox_zero.game import Position
+from oxox import Position
 
 
 @dataclass(frozen=True)

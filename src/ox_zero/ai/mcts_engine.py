@@ -8,8 +8,9 @@ import math
 import random
 from dataclasses import dataclass, field
 
+from oxox import SCORE_FOR_X, Mark, Position, Result, legal_moves, play, to_move
+
 from ox_zero.ai.engine import Engine, Search, Snapshot
-from ox_zero.game import SCORE_FOR_X, Mark, Position, Result, legal_moves, play, to_move
 
 # How strongly UCT favours rarely tried moves over ones that have scored well so far.
 # TODO: the textbook UCB1 constant, untuned; tune it with the match runner.

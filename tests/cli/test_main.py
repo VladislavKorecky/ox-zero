@@ -366,7 +366,7 @@ def test_subclassed_errors_keep_their_code(capsys, monkeypatch) -> None:
     import sys
 
     cli_main = sys.modules["ox_zero.cli.main"]  # the package exports main the function
-    from ox_zero.game import InvalidPositionError
+    from oxox import InvalidPositionError
 
     class TooSmallError(InvalidPositionError):
         pass

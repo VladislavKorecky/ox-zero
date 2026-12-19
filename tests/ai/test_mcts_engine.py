@@ -3,9 +3,9 @@ reproducibility, the MCTS engine) and from the rules: a search that sees a win t
 that sees an immediate loss blocks it."""
 
 import pytest
+from oxox import empty_position, legal_moves, parse_position
 
 from ox_zero.ai import MctsEngine
-from ox_zero.game import empty_position, legal_moves, parse_position
 
 # 4×4, X to move. X wins at once by playing 2 (X O X); O has no win anywhere.
 X_WINS_AT_2 = parse_position("XO__/____/____/____")

@@ -11,7 +11,7 @@ is 2.0.0, and `old`, a build from before `info` existed.
 import json
 import sys
 
-from ox_zero.game import legal_moves, parse_position, to_row_col
+from oxox import legal_moves, parse_position, to_row_col
 
 mode, *args = sys.argv[1:]
 if args[:1] == ["info"]:

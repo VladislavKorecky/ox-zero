@@ -10,8 +10,9 @@ import json
 import sys
 from pathlib import Path
 
+from oxox import empty_position, parse_move, parse_position, play, to_row_col
+
 from ox_zero.ai import ENGINES, Engine
-from ox_zero.game import empty_position, parse_move, parse_position, play, to_row_col
 
 # Each case is a position (None for the empty 12×12 board), moves on top of it, a seed and a
 # number of simulations. They cover the opening, a forced win and small boards.

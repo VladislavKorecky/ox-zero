@@ -3,6 +3,7 @@
 import hashlib
 import json
 import sys
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
@@ -82,7 +83,8 @@ def test_records_the_match_and_every_game(tmp_path, capsys) -> None:
     assert header["engines"]["A"] == {
         "ref": "first", "commit": commit_of("first"), "engine": "fake-1", "version": "1.0.0"
     }  # fmt: skip
-    assert set(header["runner"]) == {"commit", "dirty"}
+    assert set(header["runner"]) == {"commit", "dirty", "oxox_lib"}
+    assert header["runner"]["oxox_lib"] == version("oxox-lib")
     assert [(g["type"], g["pair"], g["x"], g["o"]) for g in games] == [
         ("game", 0, "A", "B"),
         ("game", 0, "B", "A"),

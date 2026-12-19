@@ -24,6 +24,9 @@ wheels = [
 name = "ox-zero"
 version = "1.0.0"
 source = { editable = "." }
+dependencies = [
+    { name = "oxox-lib" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -32,11 +35,21 @@ dev = [
 ]
 
 [package.metadata]
+requires-dist = [{ name = "oxox-lib", specifier = "==1.0.0" }]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = ">=0.17.7" },
+]
+
+[[package]]
+name = "oxox-lib"
+version = "1.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/6a/4c/b03d256036d1e3fe22cfb9625f71aba75c302f486dfa969c4f21081d870f/oxox_lib-1.0.0.tar.gz", hash = "sha256:0f3c9e8837a86354fe56098825ae34c160976bac2482777990a9775fa1e91e72", size = 6717, upload-time = "2026-12-19T15:20:23.757Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d5/a2/ceda629d19fc4262728f86cf24fec2f094daf7f4bcc5139920b1158cc79c/oxox_lib-1.0.0-py3-none-any.whl", hash = "sha256:f3849f2056823e8d5ce6f6a0159e82e02ff93a956c4e6a5a7196ef0e76982bce", size = 8324, upload-time = "2026-12-19T15:20:23.041Z" },
 ]
 
 [[package]]

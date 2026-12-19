@@ -3,7 +3,7 @@
 import random
 from collections.abc import Callable
 
-from ox_zero.game import from_row_col, to_row_col
+from oxox import from_row_col, to_row_col
 
 Opening = tuple[int, int]
 Symmetry = Callable[[int, int, int], tuple[int, int]]  # (row, col, n) → (row, col)
