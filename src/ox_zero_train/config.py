@@ -7,6 +7,7 @@ run starts and never changed afterwards, so the run can be resumed and reproduce
 
 import dataclasses
 import json
+import math
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -53,6 +54,10 @@ class RunConfig:
     device: str = "cpu"
 
     def __post_init__(self) -> None:
+        for field in dataclasses.fields(self):
+            value = getattr(self, field.name)
+            if field.type is float and not math.isfinite(value):
+                raise ConfigError(f"{field.name} must be a finite number, not {value}")
         for name, minimum in (("n", 3), ("blocks", 0)):
             if getattr(self, name) < minimum:
                 raise ConfigError(f"{name} must be at least {minimum}, not {getattr(self, name)}")

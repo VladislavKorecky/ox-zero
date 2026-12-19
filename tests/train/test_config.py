@@ -72,6 +72,11 @@ def test_an_integer_may_stand_for_a_float(tmp_path) -> None:
         {"value_hidden": 0},
         {"device": "tpu"},
         {"simulations": 1},
+        {"reuse": float("inf")},
+        {"learning_rate": float("inf")},
+        {"noise_total": float("inf")},
+        {"weight_decay": float("nan")},
+        {"noise_epsilon": float("nan")},
     ],
 )
 def test_refuses_values_out_of_range(fields) -> None:
