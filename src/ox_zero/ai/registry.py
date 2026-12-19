@@ -1,4 +1,4 @@
-"""The named engines this build ships (docs/engines.md).
+"""The named engines this build ships (docs/engines/README.md).
 
 A name pins how its engine plays: the same position, seed and simulation count always give
 the same answer, which the fingerprint tests check. A change to an engine's play is a new

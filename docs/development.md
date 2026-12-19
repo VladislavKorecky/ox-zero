@@ -14,7 +14,7 @@ uv sync
 
 - `src/ox_zero/`: the engine, one subpackage per layer of the [architecture](architecture.md#layers) it implements itself: `ai` and `cli`. The rules come from [oxox-lib](https://github.com/VladislavKorecky/oxox-lib), imported as `oxox`.
 - `src/ox_zero_match/`: the [match runner](match-runner.md), which plays engine builds against each other. It isn't shipped in the distribution.
-- `tests/`: the pytest suite. `tests/fingerprints/` holds each engine's [fingerprint](engines.md#fingerprints) and the script that writes them.
+- `tests/`: the pytest suite. `tests/fingerprints/` holds each engine's [fingerprint](engines/README.md#fingerprints) and the script that writes them.
 
 ## Tests
 
@@ -37,11 +37,11 @@ GitHub Actions runs the tests on Linux and macOS, plus lint and a format check, 
 
 ## Releases
 
-Releases follow [SemVer](https://semver.org). One version covers the [CLI](cli.md) protocol and the set of [engines](engines.md) a build ships: within a major version, every request that worked still works. Engines have names, not versions, so a release number says nothing about strength.
+Releases follow [SemVer](https://semver.org). One version covers the [CLI](cli.md) protocol and the set of [engines](engines/README.md) a build ships: within a major version, every request that worked still works. Engines have names, not versions, so a release number says nothing about strength.
 
 - **Major:** a breaking change to the CLI (its commands, flags, output fields or error codes), or an engine retired.
 - **Minor:** a compatible addition to the CLI, or a new engine.
-- **Patch:** a fix that leaves every engine's [fingerprint](engines.md#fingerprints) passing.
+- **Patch:** a fix that leaves every engine's [fingerprint](engines/README.md#fingerprints) passing.
 
 A release is the merge commit on `main` that raises the version in `pyproject.toml`, tagged with that version as `vMAJOR.MINOR.PATCH`. A release is made only when the shipped program changes; changes to docs or tooling alone aren't releases.
 

@@ -30,7 +30,7 @@ The rules themselves, such as whose turn it is and which moves are legal, are no
 
 ### Engines
 
-A build ships several [engines](engines.md), each with a name such as `mcts-1`. `move` and `analyse` search with the one `--engine` names: the flag is required, so a request never depends on a default that a later release could change. A name the build doesn't ship is a `usage_error` that lists the names it does ship.
+A build ships several [engines](engines/README.md), each with a name such as `mcts-1`. `move` and `analyse` search with the one `--engine` names: the flag is required, so a request never depends on a default that a later release could change. A name the build doesn't ship is a `usage_error` that lists the names it does ship.
 
 ### `move`
 

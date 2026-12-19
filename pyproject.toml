@@ -10,7 +10,12 @@ authors = [
 ]
 requires-python = ">=3.15"
 dependencies = [
+    "numpy>=2.5.5",
     "oxox-lib==1.0.0",
+    "safetensors>=0.8.0",
+    # TODO: on Linux this pulls in the CUDA build (several GB of NVIDIA packages), though the
+    # CLI runs networks on the CPU; consider PyTorch's CPU wheel index once installs there matter.
+    "torch>=2.16.0",
 ]
 
 [project.scripts]

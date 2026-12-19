@@ -1,6 +1,6 @@
-# Engine architecture
+# Architecture
 
-What the engine is on the inside and how it is distributed. How to talk to it is in [CLI](cli.md).
+What the program is on the inside and how it is distributed. How each engine plays is in [engines](engines/README.md). How to talk to it is in [CLI](cli.md).
 
 ## Role
 
@@ -22,7 +22,7 @@ The engine is a stateless backend. It answers questions about OXOX positions, an
 The engine has three layers, listed from the bottom up. Each uses only the layers before it in the list:
 
 1. **Rules:** positions, moves, pattern detection, results, from [oxox-lib](https://github.com/VladislavKorecky/oxox-lib), the library every OXOX program shares. It knows nothing of any AI and needs no PyTorch.
-2. **AI:** chooses moves. One interface, interchangeable implementations behind it (currently pure MCTS), so the CLI doesn't depend on which one runs, and the registry of the [engines](engines.md) the build ships. An implementation's internals, such as AlphaZero's network and position encoding, are hidden from the CLI. See [AI interface](#ai-interface).
+2. **AI:** chooses moves. One interface, interchangeable implementations behind it (pure MCTS and AlphaZero's search), so the CLI doesn't depend on which one runs, and the registry of the [engines](engines/README.md) the build ships. An implementation's internals, such as AlphaZero's network and position encoding, are hidden from the CLI, and each is described with the [engines](engines/README.md). See [AI interface](#ai-interface).
 3. **CLI:** parses requests, calls the AI layer and the rules, formats the answers.
 
 Commands that search nothing (such as `info`) must not import PyTorch, so they answer in milliseconds.
@@ -44,30 +44,12 @@ An engine searches step by step and leaves the loop to the caller:
 
 The CLI owns the loop: it stops at the `--sims` and `--time` limits or on a signal, prints progress reports every `--interval` and always runs at least one step. Each engine only implements the steps, so the rules for limits, clocks and stopping are written once, and stopping early can't change which simulations run.
 
-**Named engines.** A build ships a registry of [engines](engines.md): an implementation with fixed settings under a name, such as `mcts-1`. Each request names its engine with `--engine`, and the CLI looks it up in the registry.
-
-## MCTS engine
-
-`mcts-1` is pure Monte Carlo tree search, with no neural network. It is a baseline, kept as simple as possible. Each simulation:
-
-1. **Selects** a path from the root, at each node taking the child with the highest UCT score, `Q + c·√(ln N_parent / N_child)`. `Q` is the child's mean value in `−1 … +1` for the player who moved into it, and `c = √2`.
-2. **Expands** one untried move of the node it reaches. Untried moves are tried in a random order drawn from the seed.
-3. **Rolls out** from the new node with uniformly random moves until the game ends. A finished game needs no rollout, because its result is exact.
-4. **Backs up** the result along the path, flipping its sign at each level.
-
-The snapshot reads the root:
-
-- **Best move:** the most visited move, ties in flat-index order.
-- **Evaluation:** the best move's `Q`.
-- **Probabilities:** each move's share of the root's visits.
-- **Expected line of play:** the most visited move at each level, followed down the tree.
-
-One seeded random generator makes every random choice, so a search is fully determined by its position, seed and number of simulations.
+**Named engines.** A build ships a registry of [engines](engines/README.md): an implementation with fixed settings under a name, such as `mcts-1`. Each request names its engine with `--engine`, and the CLI looks it up in the registry.
 
 ## Distribution
 
 - **Package:** a Python package defined in `pyproject.toml` that exposes the `ox-zero` command. Development uses [uv](https://docs.astral.sh/uv/), whose lockfile (`uv.lock`) pins every dependency. Each [release](development.md#releases) attaches the built wheel and sdist, and users install the wheel with `uv tool install <wheel URL>`.
-- **Platforms:** macOS and Linux. On Windows, the engine runs under WSL, because stopping a search relies on POSIX signals.
+- **Platforms:** macOS 14 or later on Apple Silicon, and Linux. PyTorch publishes no wheels for Intel Macs or older macOS, so the engine doesn't install there. On Windows, the engine runs under WSL, because stopping a search relies on POSIX signals.
 
 ## Reproducibility
 
