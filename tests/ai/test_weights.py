@@ -99,3 +99,16 @@ def test_a_failed_cache_write_leaves_no_partial_file(tmp_path, monkeypatch) -> N
     with pytest.raises(WeightsUnavailable, match="disk full"):
         fetch(DIGEST, tmp_path, serving(CONTENT, []))
     assert list(tmp_path.iterdir()) == []
+
+
+def test_an_unreadable_cached_file_is_fetched_again(tmp_path) -> None:
+    cached = tmp_path / f"{DIGEST}.safetensors"
+    cached.write_bytes(CONTENT)
+    cached.chmod(0)
+    calls: list[str] = []
+    try:
+        path = fetch(DIGEST, tmp_path, serving(CONTENT, calls))
+        assert path.read_bytes() == CONTENT
+        assert len(calls) == 1
+    finally:
+        cached.chmod(0o644)

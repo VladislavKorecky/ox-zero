@@ -46,7 +46,7 @@ def fetch(
     cache = cache_directory() if cache is None else cache
     download = _download if download is None else download
     path = cache / f"{digest}.safetensors"
-    if path.is_file() and _sha256(path.read_bytes()) == digest:
+    if _cached(path, digest):
         return path
     url = WEIGHTS_URL.format(digest=digest)
     try:
@@ -69,6 +69,14 @@ def fetch(
             temporary.unlink(missing_ok=True)
         raise WeightsUnavailable(f"cannot cache weights {digest} in {cache}: {error}") from error
     return path
+
+
+def _cached(path: Path, digest: str) -> bool:
+    """Whether the cache holds a readable file with the right hash at path."""
+    try:
+        return _sha256(path.read_bytes()) == digest
+    except OSError:  # missing or unreadable: fetch it again
+        return False
 
 
 def _download(url: str) -> bytes:
