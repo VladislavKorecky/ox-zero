@@ -10,7 +10,7 @@ authors = [
 ]
 requires-python = ">=3.15"
 dependencies = [
-    "oxox-lib>=1.0.0",
+    "oxox-lib>=1.0.0,<2",
 ]
 
 [project.scripts]

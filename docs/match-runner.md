@@ -101,13 +101,13 @@ The first line describes the match:
 {"type": "match", "started": "2026-12-16T12:58:56+00:00",
  "engines": {"A": {"ref": "HEAD", "commit": "5568d98…", "engine": "mcts-1", "version": "1.1.0"},
              "B": {…}},
- "runner": {"commit": "18e2181…", "dirty": false},
+ "runner": {"commit": "18e2181…", "dirty": false, "oxox_lib": "1.0.0"},
  "budget": {"time": 1000}, "seed": 1, "pairs": 100}
 ```
 
 - `ref` is the engine's ref as given and `commit` the full hash it named when the match started.
 - `engine` is the engine the contestant played and `version` the version its build's `info` answered.
-- `runner` is the git commit of the runner's source and whether `src/`, which holds the runner and the game rules it uses, had uncommitted changes. Both are `null` outside a git checkout.
+- `runner` says what refereed: the git commit of the runner's source, whether `src/`, `pyproject.toml` or `uv.lock` had uncommitted changes (`null` for both outside a git checkout), and `oxox_lib`, the version of the rules it played by.
 
 Every finished game adds a line:
 

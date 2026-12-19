@@ -282,13 +282,15 @@ def _game_record(game: Game, pair: int) -> dict:
 
 
 def _runner_commit() -> dict:
-    """The git commit the runner's source is at, and whether the source it runs (src/, which
-    holds the runner and the game rules it imports) has uncommitted changes.
+    """What referees the match: the git commit the runner's source is at, whether what it
+    runs has uncommitted changes, and the version of oxox-lib, whose rules it plays by.
 
-    Both are None when the runner isn't running from a git checkout or git is missing, and
-    dirty alone when git can't read the status.
+    The dirty check covers src/, which holds the runner, and pyproject.toml and uv.lock,
+    which pin oxox-lib. commit and dirty are None when the runner isn't running from a git
+    checkout or git is missing, and dirty alone when git can't read the status.
     """
     source = Path(__file__).parent.parent
+    rules = version("oxox-lib")
 
     def git(*args: str) -> str | None:
         try:
@@ -299,9 +301,9 @@ def _runner_commit() -> dict:
 
     commit = git("rev-parse", "HEAD")
     if commit is None:
-        return {"commit": None, "dirty": None}
-    status = git("status", "--porcelain", "--", ".")
-    return {"commit": commit, "dirty": None if status is None else bool(status)}
+        return {"commit": None, "dirty": None, "oxox_lib": rules}
+    status = git("status", "--porcelain", "--", ".", "../pyproject.toml", "../uv.lock")
+    return {"commit": commit, "dirty": None if status is None else bool(status), "oxox_lib": rules}
 
 
 def _write(records: TextIO, record: dict) -> None:
