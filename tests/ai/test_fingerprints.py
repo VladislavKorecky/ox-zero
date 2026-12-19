@@ -7,6 +7,7 @@ failure means a change altered an engine's play: a bug, or a new engine that nee
 
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -37,3 +38,9 @@ def test_the_engine_answers_as_its_fingerprint(name: str) -> None:
     for case in recorded["cases"]:
         inputs = (case["position"], case["moves"], case["seed"], case["sims"])
         assert answer(ENGINES[name], *inputs) == case, f"{name} changed its answer to {inputs}"
+
+
+@pytest.mark.parametrize("name", sorted(ENGINES))
+def test_engine_names_are_lowercase_letters_digits_and_hyphens(name: str) -> None:
+    # The match runner splits REF:ENGINE at the last colon, so a name must have none.
+    assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name)

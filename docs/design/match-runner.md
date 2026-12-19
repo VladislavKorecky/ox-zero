@@ -23,7 +23,7 @@ uv run python -m ox_zero_match --engine-a HEAD:mcts-1 --engine-b v1.0.0:mcts-1 -
 
 | Flag | Meaning | Default |
 |---|---|---|
-| `--engine-a REF:ENGINE`, `--engine-b REF:ENGINE` | The contestants: a git ref (a tag, branch, commit hash or expression such as `HEAD~1`) and the name of an engine in its build. Git refs can't contain a colon, so the first one separates the two. | required |
+| `--engine-a REF:ENGINE`, `--engine-b REF:ENGINE` | The contestants: a git ref (a tag, branch, commit hash or expression such as `HEAD~1`) and the name of an engine in its build. Engine names never contain a colon, so the last one separates the two, and a ref such as `main@{2026-12-01 10:00}` keeps its own. | required |
 | `--pairs N` | Openings to play, each twice; at most 2,492. | required |
 | `--time MS` | Milliseconds per move. | 1000 when no limit is given |
 | `--sims K` | Simulations per move. With `--time` too, the engine stops at whichever it reaches first. | none |

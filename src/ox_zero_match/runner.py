@@ -203,10 +203,11 @@ def _parser() -> argparse.ArgumentParser:
 def _contestant(text: str) -> tuple[str, str]:
     """An argparse type for contestants: a git ref and an engine name, `REF:ENGINE`.
 
-    Git refs can't contain a colon, so the first one separates the two.
+    Git revisions can contain colons, such as `main@{2026-12-01 10:00}`, but engine names
+    can't, so the last colon separates the two.
     """
-    ref, colon, engine = text.partition(":")
-    if not (ref and colon and engine) or ":" in engine:
+    ref, colon, engine = text.rpartition(":")
+    if not (ref and colon and engine):
         raise argparse.ArgumentTypeError(f"expected REF:ENGINE, such as HEAD:mcts-1, got {text!r}")
     return ref, engine
 

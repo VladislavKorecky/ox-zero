@@ -253,7 +253,7 @@ def test_without_a_budget_the_default_is_time(tmp_path, capsys) -> None:
 # --- Engines in builds ---------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("spec", ["first", ":fake-1", "first:", "first:fake-1:x"])
+@pytest.mark.parametrize("spec", ["first", ":fake-1", "first:"])
 def test_a_contestant_must_be_ref_colon_engine(tmp_path, capsys, spec) -> None:
     usage_error(["--engine-a", spec, "--engine-b", "first:fake-1", "--pairs", "1",
                  "--out", str(tmp_path / "m.jsonl")])  # fmt: skip
@@ -266,6 +266,8 @@ def test_a_contestant_must_be_ref_colon_engine(tmp_path, capsys, spec) -> None:
         ("HEAD:mcts-1", ("HEAD", "mcts-1")),
         ("HEAD~1:large-2", ("HEAD~1", "large-2")),
         ("refs/tags/v1.0.0:mcts-1", ("refs/tags/v1.0.0", "mcts-1")),
+        ("main@{2026-12-01 10:00}:mcts-1", ("main@{2026-12-01 10:00}", "mcts-1")),
+        (":/fix: bug:mcts-1", (":/fix: bug", "mcts-1")),
     ],
 )
 def test_the_ref_may_be_any_git_expression(spec, expected) -> None:
