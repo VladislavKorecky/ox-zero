@@ -14,7 +14,7 @@ uv sync
 
 - `src/ox_zero/`: the engine, one subpackage per layer of the [architecture](design/architecture.md#layers): `game`, `ai` and `cli`.
 - `src/ox_zero_match/`: the [match runner](design/match-runner.md), which plays engine builds against each other. It isn't shipped in the distribution.
-- `tests/`: the pytest suite.
+- `tests/`: the pytest suite. `tests/fingerprints/` holds each engine's [fingerprint](design/engines.md#fingerprints) and the script that writes them.
 
 ## Tests
 
@@ -37,21 +37,19 @@ GitHub Actions runs the tests on Linux and macOS, plus lint and a format check, 
 
 ## Releases
 
-Releases follow [SemVer](https://semver.org). A release is the merge commit on `main` that raises the version in `pyproject.toml`, tagged with that version as `vMAJOR.MINOR.PATCH`.
+Releases follow [SemVer](https://semver.org). One version covers the [CLI](design/cli.md) protocol and the set of [engines](design/engines.md) a build ships: within a major version, every request that worked still works. Engines have names, not versions, so a release number says nothing about strength.
 
-A release is made only when the shipped engine changes; changes to docs or tooling alone aren't releases.
+- **Major:** a breaking change to the CLI (its commands, flags, output fields or error codes), or an engine retired.
+- **Minor:** a compatible addition to the CLI, or a new engine.
+- **Patch:** a fix that leaves every engine's [fingerprint](design/engines.md#fingerprints) passing.
 
-- **Major:** a breaking change to the [CLI](design/cli.md) protocol: its flags, output fields or error codes.
-- **Minor:** a compatible addition or improvement, including a stronger algorithm behind the same interface.
-- **Patch:** a bug fix.
-
-While the major version is 0, the protocol is unstable and any release may break it. `1.0.0` declares it stable.
+A release is the merge commit on `main` that raises the version in `pyproject.toml`, tagged with that version as `vMAJOR.MINOR.PATCH`. A release is made only when the shipped program changes; changes to docs or tooling alone aren't releases.
 
 To release, merge a pull request that raises the version, then tag its merge commit and push the tag:
 
 ```
-git tag -a v0.2.0 <merge-commit> -m "v0.2.0"
-git push origin v0.2.0
+git tag -a v1.1.0 <merge-commit> -m "v1.1.0"
+git push origin v1.1.0
 ```
 
 The tag starts the Release workflow (`.github/workflows/release.yml`). It checks that the tag matches the version in `pyproject.toml`, builds the wheel and the sdist with `uv build`, smoke-tests the wheel and attaches both to the GitHub release. If the release doesn't exist yet, the workflow creates it as a draft, and the notes are written by hand before publishing it.

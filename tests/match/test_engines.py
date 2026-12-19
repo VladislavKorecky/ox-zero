@@ -9,10 +9,11 @@ import pytest
 from ox_zero.game import empty_position, play
 from ox_zero_match.engines import (
     Budget,
+    BuildInfo,
     Engine,
     EngineError,
     ask_move,
-    engine_version,
+    build_info,
     move_command,
 )
 
@@ -21,36 +22,56 @@ OX_ZERO = (sys.executable, "-c", "from ox_zero.cli import main; raise SystemExit
 OPENED = play(play(empty_position(12), 0), 1)  # X 0,0 and O 0,1
 
 
+def engine(command: tuple[str, ...], name: str = "fake-1", label: str = "dev") -> Engine:
+    return Engine("A", command, name, Budget(sims=1), label)
+
+
 def fake(mode: str) -> Engine:
-    return Engine("A", (*FAKE, mode), Budget(time=50), f"fake {mode}")
+    return engine((*FAKE, mode), label=f"fake {mode}")
 
 
-def test_move_command_sends_the_board_and_asks_for_a_bare_json_move() -> None:
+def test_move_command_names_the_engine_and_asks_for_a_bare_json_move() -> None:
     board = "XO" + "_" * 142
-    assert move_command(("eng", "--x"), OPENED, 42, Budget(sims=5)) == [
-        "eng", "--x", "move", "--position", board, "--seed", "42",
+    contestant = Engine("A", ("eng", "--x"), "large-2", Budget(sims=5), "dev")
+    assert move_command(contestant, OPENED, 42) == [
+        "eng", "--x", "move", "--engine", "large-2", "--position", board, "--seed", "42",
         "--sims", "5", "--format", "json", "--verbosity", "0",
     ]  # fmt: skip
 
 
 def test_move_command_passes_both_limits_when_both_are_set() -> None:
-    assert move_command(("eng",), OPENED, 0, Budget(time=50, sims=5))[6:10] == [
-        "--sims", "5", "--time", "50",
-    ]  # fmt: skip
+    contestant = Engine("A", ("eng",), "large-2", Budget(time=50, sims=5), "dev")
+    assert move_command(contestant, OPENED, 0)[8:12] == ["--sims", "5", "--time", "50"]
 
 
 def test_plays_the_real_engine() -> None:
-    assert 2 <= ask_move(Engine("A", OX_ZERO, Budget(sims=1), "dev"), OPENED, seed=1) < 144
+    assert 2 <= ask_move(engine(OX_ZERO, "mcts-1"), OPENED, seed=1) < 144
 
 
-def test_reads_the_version() -> None:
-    real = Engine("A", OX_ZERO, Budget(sims=1), "dev")
-    assert engine_version(real) == f"ox-zero {version('ox-zero')}"
-    assert engine_version(fake("first")) == "fake 1.0"
+def test_reads_the_build_info() -> None:
+    real = build_info(engine(OX_ZERO, "mcts-1"))
+    assert real.version == version("ox-zero")
+    assert "mcts-1" in real.engines
+    assert build_info(fake("first")) == BuildInfo("1.0.0", ("fake-1",))
 
 
-def test_a_build_without_version_has_none() -> None:
-    assert engine_version(fake("crash")) is None
+def test_a_build_from_before_info_is_an_engine_error() -> None:
+    with pytest.raises(EngineError, match="no `info`"):
+        build_info(fake("old"))
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        'print(\'{"final": true, "version": 1, "engines": []}\')',  # version isn't text
+        'print(\'{"final": true, "version": "1.0.0", "engines": "x"}\')',  # engines isn't a list
+        'print(\'{"final": true, "version": "1.0.0"}\')',  # engines missing
+        "print('hello')",
+    ],
+)
+def test_info_of_the_wrong_shape_is_an_engine_error(script: str) -> None:
+    with pytest.raises(EngineError, match="engine A"):
+        build_info(engine((sys.executable, "-c", script + " #")))
 
 
 def test_fake_first_mode_works() -> None:
@@ -75,21 +96,17 @@ def test_failures_name_the_engine_and_its_label(mode: str, message: str) -> None
 
 
 def test_a_command_that_cannot_start_is_an_engine_error() -> None:
-    engine = Engine("B", ("no-such-ox-zero-binary",), Budget(sims=1), "v9 at 0000000")
-    assert engine_version(engine) is None
-    with pytest.raises(EngineError, match=r"engine B \(v9 at 0000000\)"):
-        ask_move(engine, OPENED, seed=0)
+    contestant = engine(("no-such-ox-zero-binary",), label="v9 at 0000000")
+    with pytest.raises(EngineError, match=r"engine A \(v9 at 0000000\)"):
+        build_info(contestant)
+    with pytest.raises(EngineError, match=r"engine A \(v9 at 0000000\)"):
+        ask_move(contestant, OPENED, seed=0)
 
 
 def test_output_that_is_not_utf8_is_an_engine_error() -> None:
     script = "import sys; sys.stdout.buffer.write(b'\\xe9')"
-    engine = Engine("A", (sys.executable, "-c", script), Budget(sims=1), "dev")
-    assert engine_version(engine) == "�"
+    contestant = engine((sys.executable, "-c", script + " #"))
     with pytest.raises(EngineError, match="engine A"):
-        ask_move(engine, OPENED, seed=0)
-
-
-def test_a_multi_line_version_keeps_its_first_line() -> None:
-    script = "print(); print('ox-zero 9.9.9'); print('built from abc123')"
-    engine = Engine("A", (sys.executable, "-c", script + " #"), Budget(sims=1), "dev")
-    assert engine_version(engine) == "ox-zero 9.9.9"
+        build_info(contestant)
+    with pytest.raises(EngineError, match="engine A"):
+        ask_move(contestant, OPENED, seed=0)

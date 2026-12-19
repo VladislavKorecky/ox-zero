@@ -25,7 +25,7 @@ jobs:
       - run: uv build
 
       - name: Smoke-test the wheel
-        run: uvx --isolated --from dist/*.whl ox-zero status
+        run: uvx --isolated --from dist/*.whl ox-zero info
 
       - name: Attach the wheel and sdist to the release
         env:

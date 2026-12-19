@@ -7,7 +7,7 @@ How to talk to the engine. What it is on the inside is in [architecture](archite
 `ox-zero` answers questions about OXOX positions. Every call is one request and one answer: the engine reads its flags, prints the answer to stdout and exits, remembering nothing between calls.
 
 ```
-$ ox-zero move --moves 5,5 5,6
+$ ox-zero move --engine mcts-1 --moves 5,5 5,6
 = 6,6
   eval +0.18
   status ongoing
@@ -20,11 +20,17 @@ $ ox-zero move --moves 5,5 5,6
 |---|---|
 | `move` | Find a move to play: search within a limit, then answer. |
 | `analyse` | Analyse a position: search until stopped, reporting progress. |
-| `status` | Whose turn it is, the result and the legal moves. Pure rules, no search. |
+| `info` | This build's version and the engines it ships. |
 
 Bare `ox-zero` prints help to stderr and exits with code 2. `--help` (or `-h`), alone or after a command, prints help to stdout and exits with code 0.
 
-`ox-zero --version` prints the engine's name and version, `ox-zero 0.3.0`, to stdout and exits with code 0. It names the build, so match records can tell engines apart. It comes before any command; after one it is a `usage_error`.
+`ox-zero --version` prints the program's name and version, `ox-zero 1.0.0`, to stdout and exits with code 0. It is for people; programs ask [`info`](#info). It comes before any command; after one it is a `usage_error`.
+
+The rules themselves, such as whose turn it is and which moves are legal, are not the engine's to answer: frontends take them from [oxox-lib](https://github.com/VladislavKorecky/oxox-lib), the library the engine uses too.
+
+### Engines
+
+A build ships several [engines](engines.md), each with a name such as `mcts-1`. `move` and `analyse` search with the one `--engine` names: the flag is required, so a request never depends on a default that a later release could change. A name the build doesn't ship is a `usage_error` that lists the names it does ship.
 
 ### `move`
 
@@ -38,9 +44,9 @@ Searches the position and answers with the best move, plus more at higher [verbo
 
 Searches the position until it is stopped, printing a [progress report](#progress-reports) every `--interval` milliseconds (default 100). Stopping it with Ctrl-C or SIGTERM is the normal way to end it: the engine prints the final answer and exits with code 0 (see [stopping](#stopping)).
 
-### `status`
+### `info`
 
-Reports the side to move, the result (ongoing, X wins, O wins or draw) and the legal moves. It runs no search and answers in milliseconds.
+Reports the build's version and the names of its engines, so a frontend can check what it is talking to before it asks for moves. It runs no search and answers in milliseconds.
 
 ## Inputs
 
@@ -53,14 +59,14 @@ Reports the side to move, the result (ongoing, X wins, O wins or draw) and the l
 - Side to move, ply and result all follow from the board, so the string carries nothing else.
 - Without `--position`, the start is the empty 12×12 board.
 
-The engine checks only what it needs to work: the cell count, and that X has as many marks as O or exactly one more (otherwise nobody is to move). Positions that legal play can't produce but that do no harm, such as a board with several patterns, are accepted. A board with any pattern is won by the player who moved last (X if X has more marks, otherwise O). A full board without a pattern is a draw.
+The engine checks only what it needs to work: the cell count, and that X has as many marks as O or exactly one more (otherwise nobody is to move). Positions that legal play can't produce but that do no harm, such as two patterns in opposite corners, which no single last move could have made, are accepted. A board with any pattern is won by the player who moved last (X if X has more marks, otherwise O). A full board without a pattern is a draw.
 
 ### Moves
 
 A move is written `row,col`, zero-indexed from the top left. `--moves` takes any number of moves as separate arguments and plays them in order on top of the starting position:
 
 ```
-ox-zero move --position <start> --moves 5,5 5,6 6,6
+ox-zero move --engine mcts-1 --position <start> --moves 5,5 5,6 6,6
 ```
 
 `row` and `col` are canonical decimal integers: ASCII digits with no leading zeros (`0`, `5`, `11`), optionally preceded by `-`. Anything else is malformed, including `05`, `+1`, `-0`, spaces and non-ASCII digits. A negative coordinate is well-formed but off the board.
@@ -71,8 +77,9 @@ Moves are parsed strictly: a malformed move, an occupied or off-board cell, or a
 
 | Flag | Meaning | Default | Commands |
 |---|---|---|---|
-| `--position STR` | Starting position. | empty board | all |
-| `--moves M…` | Moves played on top of it. | none | all |
+| `--engine NAME` | The engine that searches. | required | `move`, `analyse` |
+| `--position STR` | Starting position. | empty board | `move`, `analyse` |
+| `--moves M…` | Moves played on top of it. | none | `move`, `analyse` |
 | `--format text\|json` | Output format. | `text` | all |
 | `--seed INT` | Seed for every random choice in the search. | random | `move`, `analyse` |
 | `--verbosity 0\|1\|2` | How much to report. | `1` | `move`, `analyse` |
@@ -96,6 +103,7 @@ Moves are parsed strictly: a malformed move, an occupied or off-board cell, or a
 |---|---|---|
 | Move | `6,6` | `[6, 6]` |
 | List of moves | `6,6 5,7`, or `none` if empty | `[[6, 6], [5, 7]]` |
+| List of names | `large-2 mcts-1`, or `none` if empty | `["large-2", "mcts-1"]` |
 | Evaluation | signed, two decimals: `+0.18`, `-1.00` | number: `0.18`, `-1.0` |
 | Probability | three decimals: `0.412` | number |
 | No value | `none` | `null` |
@@ -140,19 +148,18 @@ For a **finished game**, `move` and `analyse` answer at once, without searching 
 {"final": true, "status": "x_wins", "eval": 1.0}
 ```
 
-### `status`
+### `info`
 
-`status` takes no verbosity and always reports everything: the game status on the first line, then `to_move` (`x`, `o`, or none once the game has ended) and `legal`, every legal move in flat-index order.
-
-```
-= ongoing
-  to_move o
-  legal 0,0 0,1 0,2 …
+`info` takes no verbosity and always reports everything: the version on the first line, then `engines`, the names of the build's engines in alphabetical order.
 
 ```
+= 1.0.0
+  engines mcts-1
 
 ```
-{"final": true, "status": "ongoing", "to_move": "o", "legal": [[0, 0], [0, 1], [0, 2], …]}
+
+```
+{"final": true, "version": "1.0.0", "engines": ["mcts-1"]}
 ```
 
 ### Progress reports
@@ -208,4 +215,4 @@ The details below matter mainly for implementing the engine or writing a fronten
 
 A signal the engine was started with ignored, as shells start background jobs with SIGINT, stays ignored, so a Ctrl-C meant for the foreground job leaves a background search alone.
 
-`status` answers in milliseconds and keeps the default signal behaviour.
+`info` answers in milliseconds and keeps the default signal behaviour.

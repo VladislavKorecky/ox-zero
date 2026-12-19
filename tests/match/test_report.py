@@ -8,8 +8,8 @@ from ox_zero_match.engines import Budget, Engine
 from ox_zero_match.report import progress_line, summary_text, verdict
 from ox_zero_match.stats import Summary
 
-A = Engine("A", ("ox-zero",), Budget(time=1000), "HEAD at 5568d98")
-B = Engine("B", ("ox-zero",), Budget(time=1000), "v0.2.0 at 2dd0edc")
+A = Engine("A", ("ox-zero",), "mcts-1", Budget(time=1000), "HEAD:mcts-1 at 5568d98")
+B = Engine("B", ("ox-zero",), "mcts-1", Budget(time=1000), "v1.0.0:mcts-1 at 2dd0edc")
 
 
 def summary(elo=79.8, interval=(40.1, 121.5), score=0.613) -> Summary:
@@ -43,8 +43,8 @@ def test_verdict_reads_the_interval() -> None:
 def test_summary_text() -> None:
     text = summary_text(A, B, {"A": "ox-zero 0.3.0", "B": None}, summary(), 100, Path("m.jsonl"))
     assert text == (
-        "A        ox-zero 0.3.0  (HEAD at 5568d98)\n"
-        "B        unknown  (v0.2.0 at 2dd0edc)\n"
+        "A        ox-zero 0.3.0  (HEAD:mcts-1 at 5568d98)\n"
+        "B        unknown  (v1.0.0:mcts-1 at 2dd0edc)\n"
         "\n"
         "Games    200 (100 pairs), 1000 ms per move\n"
         "A        118 wins, 9 draws, 73 losses  (score 0.613)\n"
@@ -56,7 +56,7 @@ def test_summary_text() -> None:
 
 
 def test_summary_of_an_unfinished_match_with_sims() -> None:
-    a = Engine("A", ("ox-zero",), Budget(sims=800), "HEAD at 5568d98")
+    a = Engine("A", ("ox-zero",), "mcts-1", Budget(sims=800), "HEAD:mcts-1 at 5568d98")
     partial = Summary(1, 0, 0, None, None, None)
     text = summary_text(a, B, {"A": None, "B": None}, partial, 100, Path("m.jsonl"))
     assert "Games    1 of 200 (0 pairs), 800 sims per move\n" in text
@@ -100,6 +100,6 @@ def test_infinite_elo_is_spelled_out() -> None:
 
 
 def test_summary_names_both_limits() -> None:
-    a = Engine("A", ("ox-zero",), Budget(time=1000, sims=800), "HEAD at 5568d98")
+    a = Engine("A", ("ox-zero",), "mcts-1", Budget(time=1000, sims=800), "HEAD:mcts-1 at 5568d98")
     text = summary_text(a, B, {"A": None, "B": None}, summary(), 100, Path("m"))
     assert "Games    200 (100 pairs), 800 sims or 1000 ms per move, whichever comes first\n" in text
