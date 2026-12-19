@@ -1,6 +1,6 @@
 """Fingerprint tests: every named engine still plays exactly as when it was named.
 
-These are regression tests by design (docs/engines.md#fingerprints): the expected
+These are regression tests by design (docs/engines/README.md#fingerprints): the expected
 answers are the engine's own, recorded by tests/fingerprints/write.py when it was named. A
 failure means a change altered an engine's play: a bug, or a new engine that needs a new name.
 """

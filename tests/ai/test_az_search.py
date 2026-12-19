@@ -2,7 +2,7 @@
 from #14 and docs/architecture.md (AI interface, reproducibility): PUCT selection
 Q + c·P·√N_parent / (1 + N_child) with c = 1.25 and Q = 0 for unvisited moves, exact values for
 finished games, Dirichlet root noise only when asked for, and a snapshot read from the root as
-the MCTS engine reads it."""
+docs/engines/alphazero.md describes."""
 
 import pytest
 from oxox import empty_position, legal_moves, parse_position

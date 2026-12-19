@@ -29,8 +29,8 @@ ox-zero move --engine mcts-1 --moves 5,6 5,7       # X at 5,6, O at 5,7: X to mo
 X wins at once with 5,8, completing `X O X`. `--format json` gives the same answer for programs: `{"final": true, "best": [5, 8], "eval": 1.0, "status": "ongoing"}`.
 
 ## Docs
-- [Architecture](docs/architecture.md): what the engine is on the inside, its stateless contract, and how it is distributed.
-- [Engines](docs/engines.md): named engines, what a name promises, fingerprints and retiring.
+- [Architecture](docs/architecture.md): what the program is on the inside, its stateless contract, and how it is distributed.
+- [Engines](docs/engines/README.md): named engines, what a name promises, fingerprints and retiring, and how each engine plays.
 - [CLI](docs/cli.md): the `ox-zero` command: commands, flags, position and move formats, output and error codes.
 - [Match runner](docs/match-runner.md): playing engines from two commits against each other: openings, statistics and match records.
 - [Development](docs/development.md): setting up the repository, running tests and lint, CI and releases.
