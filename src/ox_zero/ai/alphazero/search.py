@@ -32,6 +32,12 @@ class RootNoise:
     alpha: float
     epsilon: float
 
+    def __post_init__(self) -> None:
+        if not self.alpha > 0:
+            raise ValueError(f"Dirichlet alpha must be positive, not {self.alpha}")
+        if not 0 <= self.epsilon <= 1:
+            raise ValueError(f"noise epsilon must be in 0 … 1, not {self.epsilon}")
+
 
 class AlphaZeroEngine(Engine):
     """The Engine that answers with AlphaZero's search over an evaluator."""
@@ -154,6 +160,8 @@ class AlphaZeroSearch(Search):
         moves = legal_moves(self._root.position)
         gammas = [self._rng.gammavariate(self._noise.alpha, 1.0) for _ in moves]
         total = sum(gammas)
+        if total == 0:  # every draw underflowed, which tiny alphas rarely allow: no noise
+            return dict(priors)
         eps = self._noise.epsilon
         return {
             move: (1 - eps) * priors.get(move, 0.0) + eps * gamma / total

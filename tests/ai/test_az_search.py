@@ -133,3 +133,15 @@ def test_a_move_left_out_by_the_evaluator_gets_prior_zero() -> None:
     snapshot = run(empty_position(4), 20, sparse)
     assert set(snapshot.visits) == set(range(16))
     assert snapshot.best in legal_moves(empty_position(4))
+
+
+@pytest.mark.parametrize(("alpha", "epsilon"), [(0, 0.25), (-1, 0.25), (0.3, -0.1), (0.3, 1.1)])
+def test_root_noise_refuses_values_out_of_range(alpha: float, epsilon: float) -> None:
+    with pytest.raises(ValueError):
+        RootNoise(alpha=alpha, epsilon=epsilon)
+
+
+def test_noise_that_draws_all_zeros_leaves_the_priors(monkeypatch) -> None:
+    monkeypatch.setattr("random.Random.gammavariate", lambda self, alpha, beta: 0.0)
+    snapshot = run(empty_position(4), 1, noise=RootNoise(alpha=0.03, epsilon=0.25))
+    assert all(p == pytest.approx(1 / 16) for p in snapshot.probabilities.values())
