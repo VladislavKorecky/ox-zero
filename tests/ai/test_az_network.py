@@ -105,3 +105,8 @@ def test_evaluator_leaves_the_networks_mode_alone() -> None:
     network = PolicyValueNet(SHAPE).train()
     evaluator(network)
     assert network.training
+
+
+def test_evaluator_refuses_a_position_of_another_size() -> None:
+    with pytest.raises(ValueError):
+        evaluator(net())(empty_position(4))

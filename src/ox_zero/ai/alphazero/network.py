@@ -116,12 +116,15 @@ def evaluator(
     moves (a softmax over their logits) and its value for the side to move.
 
     The network must be in evaluation mode, so batch norm uses its running statistics. The
-    evaluator leaves the mode alone, so a network being trained keeps its own.
+    evaluator leaves the mode alone, so a network being trained keeps its own. It raises
+    ValueError for a position whose board size isn't the network's.
     """
     n = network.shape.n
 
     def evaluate(position: Position) -> tuple[Mapping[int, float], float]:
         """Priors over the legal moves and the value for the side to move."""
+        if position.n != n:
+            raise ValueError(f"a {n}×{n} network can't evaluate a {position.n}×{position.n} board")
         moves = legal_moves(position)
         with torch.inference_mode():
             logits, value = network(encode([relative_board(position)], n))
