@@ -47,6 +47,17 @@ class SelfPlaySettings:
     noise_total: float = 10.0
     noise_epsilon: float = 0.25
 
+    def __post_init__(self) -> None:
+        # One simulation only expands the root, which leaves no visits to sample or learn from.
+        if self.simulations < 2:
+            raise ValueError(f"self-play needs at least 2 simulations, not {self.simulations}")
+        if self.sampled_plies < 0:
+            raise ValueError(f"sampled_plies can't be negative: {self.sampled_plies}")
+        if not self.noise_total > 0:
+            raise ValueError(f"noise_total must be positive, not {self.noise_total}")
+        if not 0 <= self.noise_epsilon <= 1:
+            raise ValueError(f"noise_epsilon must be in 0 … 1, not {self.noise_epsilon}")
+
 
 @dataclass(frozen=True)
 class Game:
@@ -60,7 +71,10 @@ class Game:
 
 def play_game(start: Position, evaluate: Evaluator, settings: SelfPlaySettings, seed: int) -> Game:
     """Play one game from an ongoing position to its end. The seed decides every random
-    choice: the search seeds, and so the noise, and the sampled moves."""
+    choice: the search seeds, and so the noise, and the sampled moves. Raises ValueError for
+    a finished position."""
+    if start.result is not Result.ONGOING:
+        raise ValueError("cannot play from a finished game")
     rng = random.Random(seed)
     cells = start.n * start.n
     position = start
@@ -99,9 +113,10 @@ def to_examples(start: Position, game: Game) -> Examples:
         sign = 1 if to_move(position) is Mark.X else -1
         values.append(SCORE_FOR_X[game.result] * sign)
         position = play(position, move)
+    cells = start.n * start.n
     return Examples(
-        boards=np.array(boards, dtype=np.int8).reshape(len(boards), -1),
-        policies=np.array(game.policies, dtype=np.float32).reshape(len(boards), -1),
+        boards=np.array(boards, dtype=np.int8).reshape(len(boards), cells),
+        policies=np.array(game.policies, dtype=np.float32).reshape(len(boards), cells),
         values=np.array(values, dtype=np.int8),
     )
 
@@ -119,8 +134,13 @@ def self_play(
     to `out`, in game order.
 
     Game i's seed is drawn from `seed` alone, so the examples don't depend on the number of
-    worker processes. Each worker runs the network on one CPU thread.
+    worker processes. Each worker runs the network on one CPU thread. Raises ValueError for
+    fewer than one game or worker, and WeightsError for weights that can't be loaded.
     """
+    if games < 1 or workers < 1:
+        raise ValueError(f"self-play needs a game and a worker, not {games} and {workers}")
+    # A worker whose setup fails is replaced by the pool forever, so load once here first.
+    load_weights(weights, shape)
     rng = random.Random(seed)
     seeds = [rng.getrandbits(64) for _ in range(games)]
     context = multiprocessing.get_context("spawn")

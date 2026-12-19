@@ -131,3 +131,40 @@ def test_self_play_writes_examples_reproducibly_whatever_the_workers(tmp_path) -
     assert (a.boards == b.boards).all()
     assert (a.policies == b.policies).all()
     assert (a.values == b.values).all()
+
+
+def test_self_play_refuses_unreadable_weights_without_hanging(tmp_path) -> None:
+    from ox_zero.ai.alphazero.network import WeightsError
+
+    with pytest.raises(WeightsError):
+        self_play(tmp_path / "missing.safetensors", SHAPE, 1, 0, tmp_path / "x.npz", FAST, 1)
+
+
+@pytest.mark.parametrize("games", [0, -1])
+def test_self_play_refuses_no_games(tmp_path, games: int) -> None:
+    with pytest.raises(ValueError):
+        self_play(tmp_path / "w.safetensors", SHAPE, games, 0, tmp_path / "x.npz", FAST, 1)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [{"simulations": 1}, {"simulations": 0}, {"sampled_plies": -1}, {"noise_total": 0}],
+)
+def test_settings_refuse_values_out_of_range(fields) -> None:
+    with pytest.raises(ValueError):
+        SelfPlaySettings(**fields)
+
+
+def test_play_game_refuses_a_finished_position() -> None:
+    with pytest.raises(ValueError):
+        play_game(parse_position("XOX/___/___"), uniform, FAST, 0)
+
+
+def test_examples_keep_the_exact_file_name(tmp_path) -> None:
+    from ox_zero_train.data import save_examples
+
+    game = play_game(empty_position(4), uniform, FAST, seed=1)
+    path = tmp_path / "examples"
+    save_examples(to_examples(empty_position(4), game), path)
+    assert path.exists()
+    assert len(load_examples(path).values) == len(game.moves)
