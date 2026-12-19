@@ -3,14 +3,18 @@
 A run directory holds:
 
 - config.toml: every setting, written when the run starts and never changed.
-- log.jsonl: one line per finished generation, with its losses and sizes.
+- log.jsonl: one line per finished generation, with its losses and sizes, gathered from the
+  generations' own entries (generations/k/log.json) after each generation.
 - generations/0000/: the untrained network the run starts from.
 - generations/k/ for k ≥ 1: the games network k−1 played (datapoints.npz), and network k
   (network.safetensors), trained on the datapoints of the last `window` generations, with
-  AdamW's state after training (optimizer.pt), so a resumed run continues exactly.
+  AdamW's state after training (optimizer.pt), so a resumed run continues exactly, and the
+  generation's log entry (log.json).
 
 A generation is built in generations/k.partial and renamed when complete, so an interrupted
-run loses only the generation it was building.
+run loses only the generation it was building. A run directory itself is built as NAME.starting
+with its config and generation 0, and renamed when complete, so an interrupted start leaves no
+run behind.
 """
 
 import json
@@ -37,22 +41,25 @@ def start(directory: Path, config: RunConfig, generations: int | None = None) ->
     `generations` generations exist (or forever if None). Refuses an existing directory."""
     if directory.exists():
         raise RunError(f"{directory} already exists; resume it or choose another name")
-    (directory / "generations").mkdir(parents=True)
-    write_config(config, directory / "config.toml")
-    _write_generation_zero(directory, config)
+    starting = directory.with_name(directory.name + ".starting")
+    if starting.exists():  # left by an interrupted start
+        shutil.rmtree(starting)
+    (starting / "generations").mkdir(parents=True)
+    write_config(config, starting / "config.toml")
+    _write_generation_zero(starting, config)
+    starting.rename(directory)
     _train_until(directory, config, generations)
 
 
 def resume(directory: Path, generations: int | None = None) -> None:
     """Continue a run from its last finished generation until `generations` generations exist
     (or forever if None). An unfinished generation is discarded and built again."""
-    if not (directory / "config.toml").is_file() or not (directory / "generations").is_dir():
+    if not (directory / "config.toml").is_file() or not _path(directory, 0).is_dir():
         raise RunError(f"{directory} is not a training run")
     for partial in (directory / "generations").glob("*.partial"):
         shutil.rmtree(partial)
     config = load_config(directory / "config.toml")
-    if not _path(directory, 0).is_dir():  # the start was interrupted before it was written
-        _write_generation_zero(directory, config)
+    _write_log(directory)
     _train_until(directory, config, generations)
 
 
@@ -117,7 +124,6 @@ def _build_generation(directory: Path, config: RunConfig, k: int) -> None:
     torch.save(_on_cpu(optimizer.state_dict()), partial / "optimizer.pt")
     trained = time.monotonic()
 
-    partial.rename(_path(directory, k))
     entry = {
         "generation": k,
         "datapoints": len(new.values),
@@ -128,8 +134,20 @@ def _build_generation(directory: Path, config: RunConfig, k: int) -> None:
         "self_play_seconds": round(played - began, 1),
         "train_seconds": round(trained - played, 1),
     }
-    with open(directory / "log.jsonl", "a") as log:
-        log.write(json.dumps(entry) + "\n")
+    (partial / "log.json").write_text(json.dumps(entry) + "\n")
+    partial.rename(_path(directory, k))
+    _write_log(directory)
+
+
+def _write_log(directory: Path) -> None:
+    """Gather every finished generation's log entry into log.jsonl, replacing it whole."""
+    entries = [
+        (_path(directory, k) / "log.json").read_text()
+        for k in range(1, _last_generation(directory) + 1)
+    ]
+    temporary = directory / "log.jsonl.tmp"
+    temporary.write_text("".join(entries))
+    temporary.replace(directory / "log.jsonl")
 
 
 def _seeds(seed: int, k: int) -> tuple[int, int]:

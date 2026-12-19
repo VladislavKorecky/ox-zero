@@ -38,7 +38,7 @@ uv run python -m ox_zero_train start runs/NAME [--config FILE] [--generations N]
 uv run python -m ox_zero_train resume runs/NAME [--generations N]
 ```
 
-- **`start`** creates the run directory, which must not exist yet. Its settings are the defaults below, overridden by any subset that `--config` gives in a TOML file. The full settings are written to the run's `config.toml` and never change, so a run can be reproduced from it. Without a `seed`, `start` draws one.
+- **`start`** creates the run directory, which must not exist yet. It builds the directory's settings and generation 0 as `NAME.starting` and renames it when complete, so an interrupted start leaves no half-made run. Its settings are the defaults below, overridden by any subset that `--config` gives in a TOML file. The full settings are written to the run's `config.toml` and never change, so a run can be reproduced from it. Without a `seed`, `start` draws one.
 - **`resume`** continues from the last finished generation, with the run's own settings.
 - **Stopping:** both run until `N` generations are trained, or until interrupted (Ctrl-C, exit code 130). A generation is built in `generations/k.partial` and renamed when complete, so an interruption loses only the unfinished one, and `resume` builds it again.
 - **Resuming is exact:** each generation also saves AdamW's state, and every seed is drawn from the run's seed and the generation number, so a resumed run writes the same networks and datapoints as one that never stopped.
@@ -59,6 +59,6 @@ uv run python -m ox_zero_train resume runs/NAME [--generations N]
 A run directory (`runs/` is ignored by git):
 
 - `config.toml`: every setting.
-- `log.jsonl`: one line per generation: its number, new datapoints, datapoints in the window, training steps, mean policy and value losses, and the seconds self-play and training took.
+- `log.jsonl`: one line per generation, gathered from the generations' own `log.json` after each one, so it never misses a generation: its number, new datapoints, datapoints in the window, training steps, mean policy and value losses, and the seconds self-play and training took.
 - `generations/0000/network.safetensors`: the untrained network.
-- `generations/k/`: `datapoints.npz` (the games network `k−1` played), `network.safetensors` (network `k`) and `optimizer.pt` (AdamW's state after training).
+- `generations/k/`: `datapoints.npz` (the games network `k−1` played), `network.safetensors` (network `k`), `optimizer.pt` (AdamW's state after training) and `log.json` (the generation's log line).

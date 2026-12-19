@@ -110,12 +110,26 @@ def test_resume_refuses_a_directory_that_is_not_a_run(tmp_path) -> None:
         resume(tmp_path, generations=1)
 
 
-def test_resume_finishes_a_start_interrupted_before_generation_zero(tmp_path) -> None:
-    from ox_zero_train.config import write_config
-
+def test_the_log_is_rebuilt_from_the_generations(tmp_path) -> None:
     run = tmp_path / "run"
-    (run / "generations" / "0000.partial").mkdir(parents=True)
-    write_config(RunConfig(seed=4, **TINY), run / "config.toml")
-    resume(run, generations=0)
+    start(run, RunConfig(seed=4, **TINY), generations=2)
+    # As if interrupted after generation 2 was in place but before its log line was written.
+    lines = (run / "log.jsonl").read_text().splitlines()
+    (run / "log.jsonl").write_text(lines[0] + "\n" + lines[1][:5])
+    resume(run, generations=3)
+    assert [entry["generation"] for entry in log(run)] == [1, 2, 3]
+
+
+def test_an_interrupted_start_leaves_no_run_directory(tmp_path, monkeypatch) -> None:
+    def interrupted(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("ox_zero_train.run.save_weights", interrupted)
+    run = tmp_path / "run"
+    with pytest.raises(KeyboardInterrupt):
+        start(run, RunConfig(seed=4, **TINY), generations=0)
+    assert not run.exists()
+    monkeypatch.undo()
+    start(run, RunConfig(seed=4, **TINY), generations=0)  # starting again works
     assert (generation(run, 0) / "network.safetensors").exists()
-    assert not (run / "generations" / "0000.partial").exists()
+    assert [p.name for p in tmp_path.iterdir()] == ["run"]
