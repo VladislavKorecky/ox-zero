@@ -66,7 +66,7 @@ One seeded random generator makes every random choice, so a search is fully dete
 
 ## Distribution
 
-- **Package:** a Python package defined in `pyproject.toml` that exposes the `ox-zero` command. Development uses [uv](https://docs.astral.sh/uv/), whose lockfile (`uv.lock`) pins every dependency. Each [release](../development.md#releases) attaches the built wheel and sdist, and users install the wheel with `uv tool install <wheel URL>`.
+- **Package:** a Python package defined in `pyproject.toml` that exposes the `ox-zero` command. Development uses [uv](https://docs.astral.sh/uv/), whose lockfile (`uv.lock`) pins every dependency. Each [release](development.md#releases) attaches the built wheel and sdist, and users install the wheel with `uv tool install <wheel URL>`.
 - **Platforms:** macOS and Linux. On Windows, the engine runs under WSL, because stopping a search relies on POSIX signals.
 
 ## Reproducibility

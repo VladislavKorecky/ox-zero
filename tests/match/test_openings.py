@@ -1,5 +1,5 @@
 """Openings: two fixed moves, one per board symmetry class, excluding those X can win at once
-(docs/design/match-runner.md#games)."""
+(docs/match-runner.md#games)."""
 
 import pytest
 

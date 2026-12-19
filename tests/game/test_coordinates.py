@@ -1,4 +1,5 @@
-"""Coordinate and move-parsing tests. Expected values come from docs/game-model.md and cli.md."""
+"""Coordinate and move-parsing tests. Expected values come from docs/cli.md and from
+oxox-lib's docs/game-model.md."""
 
 import pytest
 

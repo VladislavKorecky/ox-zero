@@ -1,5 +1,5 @@
 """Pentanomial statistics. Expected values are worked out by hand from the formulas in
-docs/design/match-runner.md#statistics."""
+docs/match-runner.md#statistics."""
 
 import math
 

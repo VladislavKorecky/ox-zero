@@ -1,4 +1,4 @@
-"""Positions and the rules for moving between them, as described in docs/game-model.md."""
+"""Positions and the rules for moving between them, as oxox-lib's docs/game-model.md describes."""
 
 import math
 from dataclasses import dataclass

@@ -1,5 +1,5 @@
 """What the runner shows: a progress line while the match runs and a summary at the end
-(docs/design/match-runner.md#output). Results are from engine A's point of view."""
+(docs/match-runner.md#output). Results are from engine A's point of view."""
 
 import math
 from collections.abc import Mapping

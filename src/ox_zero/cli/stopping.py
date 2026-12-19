@@ -1,4 +1,4 @@
-"""Stop signals for searches, as specified in docs/design/cli.md#stopping.
+"""Stop signals for searches, as specified in docs/cli.md#stopping.
 
 The first SIGINT or SIGTERM only asks the search to stop; the search loop checks for it after
 every simulation. It also hands both signals back to the operating system's default, so a

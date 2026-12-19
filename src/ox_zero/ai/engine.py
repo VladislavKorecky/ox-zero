@@ -1,4 +1,4 @@
-"""The interface every engine implements, as described in docs/design/architecture.md#ai-interface.
+"""The interface every engine implements, as described in docs/architecture.md#ai-interface.
 
 The caller drives the search: it starts it, steps it one simulation at a time and reads a
 snapshot whenever it needs an answer. Limits, clocks and stopping stay with the caller.

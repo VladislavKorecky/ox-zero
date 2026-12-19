@@ -1,12 +1,10 @@
 # ox-zero
 An AlphaZero engine that learns to master OXOX through self-play.
 
-OXOX is a two-player game on a 12×12 board where you win by completing `X O X` or `O X O` in a line, whichever marks it is made of. [oxox-lib](https://github.com/VladislavKorecky/oxox-lib) introduces it and holds its rules.
-
 ## Goal
-Learn OXOX from nothing but its rules: no human games, no hand-written strategy. As AlphaZero did for chess and Go, the engine plays itself, trains a neural network on those games and searches with it.
+Help people learn and explore OXOX. Very little is known about the game yet, and just as engines have helped chess players understand theirs, a strong engine can show what a position is worth, which moves matter and where a game turns.
 
-The way there is measured, not guessed. Every engine is a named, reproducible player, and the match runner plays engines against each other to say, with confidence intervals, whether a change made one stronger.
+Nobody can teach it what we don't know ourselves, so it learns from nothing but the rules in [oxox-lib](https://github.com/VladislavKorecky/oxox-lib). As AlphaZero did for chess and Go, it plays itself, trains a neural network on those games and searches with it.
 
 ## What's here
 - **The `ox-zero` program:** a stateless command-line engine. Every call is one question about a position (the best move, or a live analysis) and one answer, in text or JSON. Frontends build on it, such as the terminal analysis board [ox-zero-tui](https://github.com/VladislavKorecky/ox-zero-tui).
@@ -31,7 +29,10 @@ ox-zero move --engine mcts-1 --moves 5,6 5,7       # X at 5,6, O at 5,7: X to mo
 X wins at once with 5,8, completing `X O X`. `--format json` gives the same answer for programs: `{"final": true, "best": [5, 8], "eval": 1.0, "status": "ongoing"}`.
 
 ## Docs
-- [Game rules](docs/game-rules.md): the rules of OXOX.
-- [Game model](docs/game-model.md): what kind of game OXOX is, how the engine represents it (coordinates, win detection, scoring), and what follows from the rules.
-- [Design](docs/design/README.md): the engine's architecture, its named engines, its CLI and the match runner.
+- [Architecture](docs/architecture.md): what the engine is on the inside, its stateless contract, and how it is distributed.
+- [Engines](docs/engines.md): named engines, what a name promises, fingerprints and retiring.
+- [CLI](docs/cli.md): the `ox-zero` command: commands, flags, position and move formats, output and error codes.
+- [Match runner](docs/match-runner.md): playing engines from two commits against each other: openings, statistics and match records.
 - [Development](docs/development.md): setting up the repository, running tests and lint, CI and releases.
+
+The [rules of OXOX](https://github.com/VladislavKorecky/oxox-lib/blob/main/docs/game-rules.md) and its [game model](https://github.com/VladislavKorecky/oxox-lib/blob/main/docs/game-model.md) (coordinates, win detection, scoring) are in oxox-lib.

@@ -175,7 +175,7 @@ def _score_for_a(game: Game) -> float:
 
 
 def _parser() -> argparse.ArgumentParser:
-    """The runner's flags (docs/design/match-runner.md#usage)."""
+    """The runner's flags (docs/match-runner.md#usage)."""
     parser = argparse.ArgumentParser(
         prog="python -m ox_zero_match", description="Play two engine builds against each other."
     )

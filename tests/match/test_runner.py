@@ -1,4 +1,4 @@
-"""The match runner end to end, with fake engines (docs/design/match-runner.md)."""
+"""The match runner end to end, with fake engines (docs/match-runner.md)."""
 
 import hashlib
 import json

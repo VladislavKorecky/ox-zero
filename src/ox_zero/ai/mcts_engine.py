@@ -1,4 +1,4 @@
-"""Pure Monte Carlo tree search (MCTS), as described in docs/design/architecture.md#mcts-engine.
+"""Pure Monte Carlo tree search (MCTS), as described in docs/architecture.md#mcts-engine.
 
 Each simulation walks down the tree choosing moves by UCT, adds one new position to the tree,
 plays random moves from it to the end of the game and credits the result to every position on

@@ -1,5 +1,5 @@
 """What the runner shows: the progress line and the final summary
-(docs/design/match-runner.md#output)."""
+(docs/match-runner.md#output)."""
 
 import math
 from pathlib import Path

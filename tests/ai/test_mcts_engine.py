@@ -1,4 +1,4 @@
-"""Pure MCTS engine tests. Expected behaviour comes from docs/design/architecture.md (AI interface,
+"""Pure MCTS engine tests. Expected behaviour comes from docs/architecture.md (AI interface,
 reproducibility, the MCTS engine) and from the rules: a search that sees a win takes it, and one
 that sees an immediate loss blocks it."""
 

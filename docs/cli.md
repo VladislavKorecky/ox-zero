@@ -52,7 +52,7 @@ Reports the build's version and the names of its engines, so a frontend can chec
 
 ### Positions
 
-`--position` takes the board's cells in flat-index order: row 0 from left to right, then row 1, and so on (see [game model](../game-model.md#coordinates)).
+`--position` takes the board's cells in flat-index order: row 0 from left to right, then row 1, and so on (see [game model](https://github.com/VladislavKorecky/oxox-lib/blob/main/docs/game-model.md#coordinates)).
 
 - `X` or `x` is an X mark, `O` or `o` an O mark, `_` an empty cell. Every other character is ignored, so `/`, spaces or newlines can make the string readable: `X_O_…/____…`.
 - The board size `N` is read from the cell count, which must be a perfect square `N² ≥ 9`.
@@ -134,7 +134,7 @@ Text rounds numbers for reading; JSON carries them unrounded.
 {"final": true, "best": [6, 6], "eval": 0.18, "status": "ongoing"}
 ```
 
-The **evaluation** is the expected score in `−1 … +1` from X's perspective, whoever is to move: positive is good for X, negative for O (see [scoring](../game-model.md#scoring)). The engine evaluates from the mover's perspective internally and converts once, so frontends never flip signs.
+The **evaluation** is the expected score in `−1 … +1` from X's perspective, whoever is to move: positive is good for X, negative for O (see [scoring](https://github.com/VladislavKorecky/oxox-lib/blob/main/docs/game-model.md#scoring)). The engine evaluates from the mover's perspective internally and converts once, so frontends never flip signs.
 
 For a **finished game**, `move` and `analyse` answer at once, without searching or progress reports. The result is the answer: there is no move, so the status comes first and is reported at every verbosity and, from verbosity 1, the evaluation is exact (`+1`, `−1` or `0`). Search fields are left out.
 

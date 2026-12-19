@@ -34,4 +34,4 @@ The script refuses to overwrite one. **An existing fingerprint is never edited:*
 
 ## Retiring
 
-Retiring an engine removes it from the registry, together with its fingerprint and any settings only it used. It stays playable from the last release that shipped it. A request that names it then fails, so retiring is a major version (see [releases](../development.md#releases)); retirements are batched into major releases to keep those rare.
+Retiring an engine removes it from the registry, together with its fingerprint and any settings only it used. It stays playable from the last release that shipped it. A request that names it then fails, so retiring is a major version (see [releases](development.md#releases)); retirements are batched into major releases to keep those rare.

@@ -1,5 +1,5 @@
 """Engines named by git refs: resolving a ref to a commit and installing that commit's
-`ox-zero` into a build folder of its own (docs/design/match-runner.md#engines)."""
+`ox-zero` into a build folder of its own (docs/match-runner.md#building)."""
 
 import os
 import subprocess
