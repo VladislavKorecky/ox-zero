@@ -145,3 +145,19 @@ def test_noise_that_draws_all_zeros_leaves_the_priors(monkeypatch) -> None:
     monkeypatch.setattr("random.Random.gammavariate", lambda self, alpha, beta: 0.0)
     snapshot = run(empty_position(4), 1, noise=RootNoise(alpha=0.03, epsilon=0.25))
     assert all(p == pytest.approx(1 / 16) for p in snapshot.probabilities.values())
+
+
+def test_a_child_position_is_built_only_when_first_visited(monkeypatch) -> None:
+    # Expanding a node must not play out all its legal moves: on 12×12 that is ~140 positions per
+    # network call, which dominated self-play time.
+    import ox_zero.ai.alphazero.search as search_module
+
+    calls = []
+    real_play = search_module.play
+    monkeypatch.setattr(search_module, "play", lambda p, m: calls.append(m) or real_play(p, m))
+    search = AlphaZeroEngine(uniform()).start(empty_position(5), 0)
+    search.step()  # expands the root
+    assert calls == []
+    for _ in range(5):
+        search.step()
+    assert len(calls) == 5  # one new child per simulation

@@ -61,15 +61,18 @@ class _Node:
     prior is the evaluator's probability for the move that led here. total sums the values
     backed up through this node from the perspective of `mover`, the player whose move led here,
     so a parent compares its children from its own mover's side. children is filled with every
-    legal move when the node is first evaluated.
+    legal move when the node is first evaluated, but a child's position is only built, from its
+    parent's position and its move, when a simulation first reaches it: most children are never
+    visited.
 
-    TODO: every node keeps its full position, so a long analysis fills memory fast (#37); store
-    only the move and replay positions down the path if memory becomes the limit.
+    TODO: every visited node keeps its full position, so a long analysis fills memory fast (#37);
+    store only the move and replay positions down the path if memory becomes the limit.
     """
 
-    position: Position
+    position: Position | None
     mover: Mark
     prior: float
+    move: int = -1  # the move that led here; -1 for the root
     children: dict[int, _Node] = field(default_factory=dict)
     visits: int = 0
     total: float = 0.0
@@ -102,6 +105,8 @@ class AlphaZeroSearch(Search):
         while node.children:
             parent = node
             node = max(parent.children.values(), key=lambda child: self._puct(child, parent.visits))
+            if node.position is None:
+                node.position = play(parent.position, node.move)
             path.append(node)
         if node.position.result is Result.ONGOING:
             value = -self._expand(node)  # the leaf's value for the player who moved into it
@@ -151,7 +156,7 @@ class AlphaZeroSearch(Search):
             priors = self._noisy(priors)
         mover = to_move(node.position)
         for move in legal_moves(node.position):  # a move the evaluator left out gets prior 0
-            node.children[move] = _Node(play(node.position, move), mover, priors.get(move, 0.0))
+            node.children[move] = _Node(None, mover, priors.get(move, 0.0), move)
         node.value = value
         return value
 

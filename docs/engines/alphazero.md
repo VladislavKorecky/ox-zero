@@ -20,7 +20,7 @@ Its shape (board size, blocks, channels, the value head's width) belongs to an e
 Each simulation:
 
 1. **Selects** a path from the root, at each node taking the child with the highest PUCT score, `Q + c·P·√N_parent / (1 + N_child)`. `Q` is the child's mean value for the player who moved into it, or 0 while unvisited, `P` its prior, and `c = 1.25`.
-2. **Evaluates** the position it reaches. A finished game takes its exact value from the rules. An ongoing one is evaluated by the network, and a child is added for every legal move, with its prior.
+2. **Evaluates** the position it reaches. A finished game takes its exact value from the rules. An ongoing one is evaluated by the network, and a child is added for every legal move, with its prior. A child's position is only built when a simulation first reaches it, because most children are never visited.
 3. **Backs up** the value along the path, flipping its sign at each level.
 
 The first simulation evaluates the root itself. The snapshot reads the root:
