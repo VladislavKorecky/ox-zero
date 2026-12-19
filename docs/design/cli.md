@@ -59,7 +59,7 @@ Reports the build's version and the names of its engines, so a frontend can chec
 - Side to move, ply and result all follow from the board, so the string carries nothing else.
 - Without `--position`, the start is the empty 12×12 board.
 
-The engine checks only what it needs to work: the cell count, and that X has as many marks as O or exactly one more (otherwise nobody is to move). Positions that legal play can't produce but that do no harm, such as a board with several patterns, are accepted. A board with any pattern is won by the player who moved last (X if X has more marks, otherwise O). A full board without a pattern is a draw.
+The engine checks only what it needs to work: the cell count, and that X has as many marks as O or exactly one more (otherwise nobody is to move). Positions that legal play can't produce but that do no harm, such as two patterns in opposite corners, which no single last move could have made, are accepted. A board with any pattern is won by the player who moved last (X if X has more marks, otherwise O). A full board without a pattern is a draw.
 
 ### Moves
 
