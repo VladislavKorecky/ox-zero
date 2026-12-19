@@ -29,6 +29,16 @@ A file is compressed numpy (`.npz`) with three arrays: `boards` (int8), `policie
 
 Each generation's training draws batches from the datapoints of the last `window` generations, uniformly and with replacement, and shows each datapoint in one of the 8 board symmetries at random, applied to its board and its policy together. The loss is policy cross-entropy against the visit distribution plus value mean squared error against the result, minimised with AdamW, whose weight decay regularises. It takes enough steps for each new datapoint to be drawn `reuse` times on average: `⌈new datapoints · reuse / batch⌉`.
 
+## Evaluation
+
+After training, each new generation `k` plays earlier generations of its run: `k−1`, `k−2`, `k−4` and `k−8`, those that exist. `eval_pairs` opening pairs (50 by default) are split evenly among them, with the nearer ones taking any remainder, and each pair plays one opening twice, once with each colour, so an opening's bias towards X cancels out. Openings come from the [match runner](match-runner.md#games)'s set. Both sides search `eval_simulations` per move (100 by default) without noise and play their best move, so a game is decided by its opening and the two networks.
+
+Playing several ancestors rather than only the parent keeps the ratings honest: a network can learn its parent's habits and beat it by more than it would beat anyone else.
+
+**Ratings.** One Bradley–Terry fit over every evaluation game of the run rates all generations on the Elo scale, where `i` beats `j` with probability `1 / (1 + 10^((R_j − R_i) / 400))` and a draw counts half. Generation 0 is fixed at 0. Each pairing also gets one virtual draw, a weak prior that keeps a sweep finite: 50 pairs all won rate about +800, a large but finite gap. The fit runs again after every generation, so earlier ratings sharpen as games accumulate, and each rating comes with a 95% interval from the curvature of the likelihood.
+
+Elo only shows a run's progress at a glance. Which of two networks is stronger is decided by their wins, draws and losses.
+
 ## Runs
 
 A run is a loop of generations. Generation 0 is the untrained network. Each later generation `k` plays `games` self-play games with network `k−1`, then trains a copy of it into network `k`, which always replaces it: no match decides.
@@ -55,10 +65,12 @@ uv run python -m ox_zero_train resume runs/NAME [--generations N]
 | `reuse` | 4 | How often each new datapoint is drawn on average. |
 | `workers` | 4 | Self-play processes. |
 | `device` | `cpu` | Where the network trains: `cpu`, or `mps` for the Apple GPU. Self-play always runs on the CPU. |
+| `eval_pairs`, `eval_simulations` | 50, 100 | [Evaluation](#evaluation): opening pairs per generation, and simulations per move. The board must have at least `eval_pairs` distinct openings. |
 
 A run directory (`runs/` is ignored by git):
 
 - `config.toml`: every setting.
-- `log.jsonl`: one line per generation, gathered from the generations' own `log.json` after each one, so it never misses a generation: its number, new datapoints, datapoints in the window, training steps, mean policy and value losses, and the seconds self-play and training took.
+- `log.jsonl`: one line per generation, gathered from the generations' own `log.json` after each one, so it never misses a generation: its number, new datapoints, datapoints in the window, training steps, mean policy and value losses, its evaluation (wins, draws and losses against each opponent, and its rating with its interval at that point), and the seconds self-play, training and evaluation took.
+- `ratings.json`: every generation's latest rating, refitted after each generation.
 - `generations/0000/network.safetensors`: the untrained network.
-- `generations/k/`: `datapoints.npz` (the games network `k−1` played), `network.safetensors` (network `k`), `optimizer.pt` (AdamW's state after training) and `log.json` (the generation's log line).
+- `generations/k/`: `datapoints.npz` (the games network `k−1` played), `network.safetensors` (network `k`), `optimizer.pt` (AdamW's state after training), `evaluation.jsonl` (network `k`'s evaluation games: opponent, colour, moves and result, one per line) and `log.json` (the generation's log line).
