@@ -79,3 +79,23 @@ def test_cache_directory_on_linux_follows_xdg(monkeypatch, tmp_path) -> None:
     assert cache_directory() == tmp_path / "ox-zero" / "weights"
     monkeypatch.delenv("XDG_CACHE_HOME")
     assert cache_directory() == Path.home() / ".cache" / "ox-zero" / "weights"
+
+
+def test_a_download_cut_short_is_unavailable(tmp_path) -> None:
+    import http.client
+
+    def truncated(url: str) -> bytes:
+        raise http.client.IncompleteRead(b"half", 100)
+
+    with pytest.raises(WeightsUnavailable):
+        fetch(DIGEST, tmp_path, truncated)
+
+
+def test_a_failed_cache_write_leaves_no_partial_file(tmp_path, monkeypatch) -> None:
+    def refuse(self, target):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("pathlib.Path.replace", refuse)
+    with pytest.raises(WeightsUnavailable, match="disk full"):
+        fetch(DIGEST, tmp_path, serving(CONTENT, []))
+    assert list(tmp_path.iterdir()) == []

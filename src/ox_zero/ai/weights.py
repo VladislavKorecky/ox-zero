@@ -7,6 +7,7 @@ identity, so hosting can move without changing any engine.
 """
 
 import hashlib
+import http.client
 import os
 import sys
 import tempfile
@@ -50,17 +51,22 @@ def fetch(
     url = WEIGHTS_URL.format(digest=digest)
     try:
         content = download(url)
-    except OSError as error:  # including urllib's URLError and HTTPError
+    # OSError covers urllib's URLError and HTTPError; HTTPException a body cut short.
+    except (OSError, http.client.HTTPException) as error:
         raise WeightsUnavailable(f"cannot download weights {digest}: {error}") from error
     if _sha256(content) != digest:
         raise WeightsUnavailable(f"weights downloaded from {url} don't match their hash")
+    temporary = None
     try:
         cache.mkdir(parents=True, exist_ok=True)
         # Written beside the target and renamed, so a reader never sees half a file.
         with tempfile.NamedTemporaryFile(dir=cache, delete=False, suffix=".partial") as file:
+            temporary = Path(file.name)
             file.write(content)
-        Path(file.name).replace(path)
+        temporary.replace(path)
     except OSError as error:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
         raise WeightsUnavailable(f"cannot cache weights {digest} in {cache}: {error}") from error
     return path
 

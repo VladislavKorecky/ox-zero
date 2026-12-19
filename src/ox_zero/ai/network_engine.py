@@ -39,7 +39,12 @@ class NetworkEngine(Engine):
         return AlphaZeroEngine(self._evaluator()).start(position, seed)
 
     def _evaluator(self):
-        """The network as an evaluator, loaded on first use."""
+        """The network as an evaluator, loaded on first use.
+
+        TODO: a stop signal waits for the weights' download to finish, which takes moments for
+        today's small networks; download in chunks and check for a stop request if weights grow
+        large.
+        """
         if self._evaluate is None:
             from ox_zero.ai.alphazero.network import evaluator, load_weights
 
