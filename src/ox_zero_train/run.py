@@ -64,6 +64,12 @@ def resume(directory: Path, generations: int | None = None) -> None:
     for partial in (directory / "generations").glob("*.partial"):
         shutil.rmtree(partial)
     config = load_config(directory / "config.toml")
+    for k in range(1, _last_generation(directory) + 1):
+        if not (_path(directory, k) / "evaluation.jsonl").is_file():
+            raise RunError(
+                f"generation {k} of {directory} has no evaluation games: the run was made "
+                "before evaluation existed and can't be resumed; start a new one"
+            )
     _write_log(directory)
     _train_until(directory, config, generations)
 

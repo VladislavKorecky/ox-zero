@@ -166,3 +166,11 @@ def test_ratings_cover_every_generation_with_zero_at_generation_zero(tmp_path) -
     assert ratings["0"] == {"elo": 0.0, "low": 0.0, "high": 0.0}
     # The latest generation's rating is the one its own log entry recorded.
     assert ratings["2"]["elo"] == pytest.approx(log(run)[-1]["evaluation"]["elo"])
+
+
+def test_resume_refuses_a_run_without_evaluation_games(tmp_path) -> None:
+    run = tmp_path / "run"
+    start(run, RunConfig(seed=4, **TINY), generations=1)
+    (generation(run, 1) / "evaluation.jsonl").unlink()  # as a run made before evaluation
+    with pytest.raises(RunError, match="evaluation"):
+        resume(run, generations=2)
