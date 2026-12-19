@@ -1,4 +1,4 @@
-"""Self-play: the network plays itself, and every searched position becomes an example (#15).
+"""Self-play: the network plays itself, and every searched position becomes a datapoint (#15).
 
 Each move is searched with Dirichlet noise at the root, so the search also tries moves the
 network dismisses. The first plies are drawn in proportion to the root's visits, so games open
@@ -29,7 +29,7 @@ from oxox import (
 from ox_zero.ai.alphazero.encoding import relative_board
 from ox_zero.ai.alphazero.network import NetworkShape, evaluator, load_weights
 from ox_zero.ai.alphazero.search import AlphaZeroEngine, Evaluator, RootNoise
-from ox_zero_train.data import Examples, save_examples
+from ox_zero_train.data import Datapoints, save_datapoints
 
 
 @dataclass(frozen=True)
@@ -104,8 +104,8 @@ def play_game(start: Position, evaluate: Evaluator, settings: SelfPlaySettings, 
     return Game(tuple(moves), tuple(policies), position.result)
 
 
-def to_examples(start: Position, game: Game) -> Examples:
-    """One example per position the game searched, in the order they were played."""
+def to_datapoints(start: Position, game: Game) -> Datapoints:
+    """One datapoint per position the game searched, in the order they were played."""
     boards, values = [], []
     position = start
     for move in game.moves:
@@ -114,7 +114,7 @@ def to_examples(start: Position, game: Game) -> Examples:
         values.append(SCORE_FOR_X[game.result] * sign)
         position = play(position, move)
     cells = start.n * start.n
-    return Examples(
+    return Datapoints(
         boards=np.array(boards, dtype=np.int8).reshape(len(boards), cells),
         policies=np.array(game.policies, dtype=np.float32).reshape(len(boards), cells),
         values=np.array(values, dtype=np.int8),
@@ -130,10 +130,10 @@ def self_play(
     settings: SelfPlaySettings = SelfPlaySettings(),
     workers: int = 4,
 ) -> None:
-    """Play games from the empty board with the network in `weights` and write their examples
+    """Play games from the empty board with the network in `weights` and write their datapoints
     to `out`, in game order.
 
-    Game i's seed is drawn from `seed` alone, so the examples don't depend on the number of
+    Game i's seed is drawn from `seed` alone, so the datapoints don't depend on the number of
     worker processes. Each worker runs the network on one CPU thread. Raises ValueError for
     fewer than one game or worker, and WeightsError for weights that can't be loaded.
     """
@@ -147,7 +147,7 @@ def self_play(
     with context.Pool(workers, _start_worker, (weights, shape, settings)) as pool:
         played = pool.map(_play_one, seeds)
     start = empty_position(shape.n)
-    save_examples(_concatenate([to_examples(start, game) for game in played]), out)
+    save_datapoints(_concatenate([to_datapoints(start, game) for game in played]), out)
 
 
 # Each worker process's network evaluator and settings, set once by _start_worker.
@@ -167,9 +167,9 @@ def _play_one(seed: int) -> Game:
     return play_game(empty_position(n), evaluate, settings, seed)
 
 
-def _concatenate(parts: Sequence[Examples]) -> Examples:
-    """All examples of several batches, in order."""
-    return Examples(
+def _concatenate(parts: Sequence[Datapoints]) -> Datapoints:
+    """All datapoints of several batches, in order."""
+    return Datapoints(
         boards=np.concatenate([p.boards for p in parts]),
         policies=np.concatenate([p.policies for p in parts]),
         values=np.concatenate([p.values for p in parts]),
