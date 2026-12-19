@@ -26,6 +26,8 @@ from oxox import (
 )
 
 from ox_zero.ai import ENGINES, Engine, Snapshot
+from ox_zero.ai.engine import UnsupportedBoardError
+from ox_zero.ai.weights import WeightsUnavailable
 from ox_zero.cli.answers import Answer, Error, Eval, Move, MoveStats, render
 from ox_zero.cli.args import UsageError, build_parser, parse, read_format
 from ox_zero.cli.stopping import StopRequest, stop_signals
@@ -37,6 +39,8 @@ _ERRORS: dict[type[Exception], tuple[str, int]] = {
     UsageError: ("usage_error", 2),
     InvalidPositionError: ("invalid_position", 3),
     IllegalMoveError: ("illegal_move", 4),
+    WeightsUnavailable: ("weights_unavailable", 5),
+    UnsupportedBoardError: ("unsupported_board", 6),
 }
 
 

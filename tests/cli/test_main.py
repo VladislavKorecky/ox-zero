@@ -385,3 +385,42 @@ def test_shipped_engine_takes_an_immediate_win(capsys) -> None:
     )
     assert code == 0
     assert capsys.readouterr().out == "= 5,8\n\n"
+
+
+# --- Engines that can't play ---------------------------------------------------------------
+
+
+class _Refusing:
+    """An engine whose start raises the given error."""
+
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    def start(self, position, seed):
+        raise self.error
+
+
+def test_unavailable_weights(capsys) -> None:
+    from ox_zero.ai.weights import WeightsUnavailable
+
+    engine = _Refusing(WeightsUnavailable("cannot download weights abc: no network"))
+    code, answer = run_json(capsys, "move", engine=engine)
+    assert (code, answer["error"]["code"]) == (5, "weights_unavailable")
+    assert "no network" in answer["error"]["message"]
+
+
+def test_unsupported_board(capsys) -> None:
+    from ox_zero.ai.engine import UnsupportedBoardError
+
+    engine = _Refusing(UnsupportedBoardError("test plays only 12×12 boards, not 3×3"))
+    code, answer = run_json(capsys, "move", "--position", "_" * 9, engine=engine)
+    assert (code, answer["error"]["code"]) == (6, "unsupported_board")
+
+
+def test_a_finished_game_needs_no_engine(capsys) -> None:
+    from ox_zero.ai.weights import WeightsUnavailable
+
+    engine = _Refusing(WeightsUnavailable("must not be asked"))
+    code, answer = run_json(capsys, "move", "--position", WON_BY_O, engine=engine)
+    assert code == 0
+    assert answer["status"] == "o_wins"
