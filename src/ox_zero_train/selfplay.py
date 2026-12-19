@@ -8,7 +8,6 @@ the positions before it.
 
 import multiprocessing
 import random
-from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -29,7 +28,7 @@ from oxox import (
 from ox_zero.ai.alphazero.encoding import relative_board
 from ox_zero.ai.alphazero.network import NetworkShape, evaluator, load_weights
 from ox_zero.ai.alphazero.search import AlphaZeroEngine, Evaluator, RootNoise
-from ox_zero_train.data import Datapoints, save_datapoints
+from ox_zero_train.data import Datapoints, concatenate, save_datapoints
 
 
 @dataclass(frozen=True)
@@ -147,7 +146,7 @@ def self_play(
     with context.Pool(workers, _start_worker, (weights, shape, settings)) as pool:
         played = pool.map(_play_one, seeds)
     start = empty_position(shape.n)
-    save_datapoints(_concatenate([to_datapoints(start, game) for game in played]), out)
+    save_datapoints(concatenate([to_datapoints(start, game) for game in played]), out)
 
 
 # Each worker process's network evaluator and settings, set once by _start_worker.
@@ -165,12 +164,3 @@ def _play_one(seed: int) -> Game:
     """Play one game from the empty board in a worker process."""
     evaluate, settings, n = _worker
     return play_game(empty_position(n), evaluate, settings, seed)
-
-
-def _concatenate(parts: Sequence[Datapoints]) -> Datapoints:
-    """All datapoints of several batches, in order."""
-    return Datapoints(
-        boards=np.concatenate([p.boards for p in parts]),
-        policies=np.concatenate([p.policies for p in parts]),
-        values=np.concatenate([p.values for p in parts]),
-    )
