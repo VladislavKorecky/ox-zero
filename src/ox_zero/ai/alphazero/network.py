@@ -115,14 +115,17 @@ def evaluator(
     """The network as the search's evaluator: for an ongoing position, priors over its legal
     moves (a softmax over their logits) and its value for the side to move.
 
-    The network must be in evaluation mode, so batch norm uses its running statistics. The
-    evaluator leaves the mode alone, so a network being trained keeps its own. It raises
-    ValueError for a position whose board size isn't the network's.
+    The network must be in evaluation mode, so batch norm uses its running statistics rather
+    than those of a one-position batch, and leaves them unchanged. The evaluator raises
+    ValueError for a network in training mode and for a position whose board size isn't the
+    network's.
     """
     n = network.shape.n
 
     def evaluate(position: Position) -> tuple[Mapping[int, float], float]:
         """Priors over the legal moves and the value for the side to move."""
+        if network.training:
+            raise ValueError("the network must be in evaluation mode: call network.eval()")
         if position.n != n:
             raise ValueError(f"a {n}×{n} network can't evaluate a {position.n}×{position.n} board")
         moves = legal_moves(position)

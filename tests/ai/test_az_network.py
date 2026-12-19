@@ -101,10 +101,14 @@ def test_evaluator_matches_the_network_on_the_movers_view() -> None:
     assert value == pytest.approx(expected_value.item())
 
 
-def test_evaluator_leaves_the_networks_mode_alone() -> None:
+def test_evaluator_refuses_a_network_in_training_mode() -> None:
     network = PolicyValueNet(SHAPE).train()
-    evaluator(network)
+    before = {name: t.clone() for name, t in network.state_dict().items()}
+    with pytest.raises(ValueError):
+        evaluator(network)(empty_position(5))
     assert network.training
+    after = network.state_dict()
+    assert all(torch.equal(before[name], after[name]) for name in before)
 
 
 def test_evaluator_refuses_a_position_of_another_size() -> None:
