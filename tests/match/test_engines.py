@@ -1,4 +1,4 @@
-"""Talking to engines through their commands (docs/design/cli.md)."""
+"""Talking to engines through their commands (docs/cli.md)."""
 
 import sys
 from importlib.metadata import version

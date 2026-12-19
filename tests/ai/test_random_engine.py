@@ -1,4 +1,4 @@
-"""Random engine tests. Expected behaviour comes from docs/design/architecture.md#ai-interface
+"""Random engine tests. Expected behaviour comes from docs/architecture.md#ai-interface
 and the random engine's definition: a uniformly random legal move, chosen by the seed."""
 
 import pytest

@@ -1,4 +1,4 @@
-"""CLI tests for `move`, `info` and engine choice. Expected values come from docs/design/cli.md."""
+"""CLI tests for `move`, `info` and engine choice. Expected values come from docs/cli.md."""
 
 import importlib.metadata
 import json

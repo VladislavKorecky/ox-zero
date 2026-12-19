@@ -1,4 +1,4 @@
-"""Engines as commands: asking a build for moves through the CLI protocol (docs/design/cli.md)."""
+"""Engines as commands: asking a build for moves through the CLI protocol (docs/cli.md)."""
 
 import json
 import subprocess

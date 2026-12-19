@@ -3,7 +3,7 @@
     uv run python tests/fingerprints/write.py ENGINE
 
 Run once, when an engine is named. It refuses to overwrite a fingerprint: an engine whose
-answers change is a new engine with a new name (docs/design/engines.md).
+answers change is a new engine with a new name (docs/engines.md).
 """
 
 import json

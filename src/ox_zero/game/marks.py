@@ -20,5 +20,5 @@ class Result(Enum):
     DRAW = "draw"
 
 
-# A finished game's value for X (docs/game-model.md#scoring).
+# A finished game's value for X (oxox-lib's docs/game-model.md#scoring).
 SCORE_FOR_X = {Result.X_WINS: 1.0, Result.O_WINS: -1.0, Result.DRAW: 0.0}

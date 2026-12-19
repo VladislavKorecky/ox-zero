@@ -1,6 +1,6 @@
 """Match statistics from engine A's point of view (1 win, ½ draw, 0 loss), counting each
 colour-swapped pair of games as one sample (the pentanomial model), as described in
-docs/design/match-runner.md#statistics.
+docs/match-runner.md#statistics.
 """
 
 import math

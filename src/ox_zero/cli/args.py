@@ -1,4 +1,4 @@
-"""Reading a request from the command line, as specified in docs/design/cli.md#inputs."""
+"""Reading a request from the command line, as specified in docs/cli.md#inputs."""
 
 import argparse
 from collections.abc import Collection
@@ -53,7 +53,7 @@ def read_format(argv: list[str]) -> str:
 
 
 def build_parser(engines: Collection[str]) -> argparse.ArgumentParser:
-    """The parser for every command and its flags, as listed in docs/design/cli.md#flags.
+    """The parser for every command and its flags, as listed in docs/cli.md#flags.
 
     `--engine` takes the names in `engines`.
     """

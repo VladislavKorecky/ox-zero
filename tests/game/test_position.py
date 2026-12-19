@@ -1,4 +1,4 @@
-"""Position tests. Expected values come from docs/game-rules.md and docs/game-model.md."""
+"""Position tests. Expected values come from oxox-lib's docs/game-rules.md and game-model.md."""
 
 import dataclasses
 

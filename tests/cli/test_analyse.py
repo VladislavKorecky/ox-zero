@@ -1,5 +1,5 @@
 """CLI tests for `analyse` and for stopping searches. Expected values come from
-docs/design/cli.md (#analyse, #progress-reports and #stopping).
+docs/cli.md (#analyse, #progress-reports and #stopping).
 
 In-process tests stop a search with a test engine that sends a stop signal to its own process
 after a set number of simulations. Subprocess tests send real signals from outside.

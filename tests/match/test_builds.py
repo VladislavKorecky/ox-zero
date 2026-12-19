@@ -1,5 +1,5 @@
 """Engines named by git refs: resolving them to commits and installing those commits
-(docs/design/match-runner.md#engines)."""
+(docs/match-runner.md#building)."""
 
 import os
 import subprocess

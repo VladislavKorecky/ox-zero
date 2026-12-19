@@ -1,4 +1,4 @@
-"""Engine interface tests. Expected behaviour comes from docs/design/architecture.md#ai-interface:
+"""Engine interface tests. Expected behaviour comes from docs/architecture.md#ai-interface:
 engines implement the interface explicitly, and one that leaves out a method is refused."""
 
 import pytest

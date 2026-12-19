@@ -1,4 +1,4 @@
-"""The `ox-zero` command: one request, one answer (docs/design/cli.md)."""
+"""The `ox-zero` command: one request, one answer (docs/cli.md)."""
 
 import os
 import secrets

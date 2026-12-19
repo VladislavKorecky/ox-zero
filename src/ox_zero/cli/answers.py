@@ -1,7 +1,7 @@
 """Answers as format-independent messages, and the text and JSON notations for them.
 
 A message is an ordered list of fields, so both formats carry the same fields in the same
-order (docs/design/cli.md#formats).
+order (docs/cli.md#formats).
 """
 
 import json
@@ -83,7 +83,7 @@ def _text(answer: Answer | Error) -> str:
 
 
 def _text_value(value: Value | MoveStats) -> str:
-    """A field's value in text notation, as listed in docs/design/cli.md#formats."""
+    """A field's value in text notation, as listed in docs/cli.md#formats."""
     if value is None or value == ():
         return "none"
     if isinstance(value, Move):
