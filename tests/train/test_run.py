@@ -5,6 +5,7 @@ stop at --generations or on an interruption, and resuming continues exactly as i
 never stopped."""
 
 import json
+import math
 
 import pytest
 
@@ -58,7 +59,8 @@ def test_start_refuses_an_existing_directory(tmp_path) -> None:
 
 def test_log_counts_datapoints_window_and_steps(tmp_path) -> None:
     run = tmp_path / "run"
-    start(run, RunConfig(seed=2, **TINY), generations=3)
+    config = RunConfig(seed=2, **TINY)
+    start(run, config, generations=3)
     sizes = {
         k: len(load_datapoints(generation(run, k) / "datapoints.npz").values) for k in (1, 2, 3)
     }
@@ -66,7 +68,7 @@ def test_log_counts_datapoints_window_and_steps(tmp_path) -> None:
         k = entry["generation"]
         assert entry["datapoints"] == sizes[k]
         assert entry["window"] == sum(sizes[j] for j in range(max(1, k - 1), k + 1))
-        assert entry["steps"] == -(-sizes[k] * 4 // 8)  # ceil(new · reuse / batch)
+        assert entry["steps"] == math.ceil(sizes[k] * config.reuse / config.batch)
         assert entry["policy_loss"] > 0
         assert entry["value_loss"] >= 0
 
