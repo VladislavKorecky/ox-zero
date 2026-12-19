@@ -22,14 +22,14 @@ The engine is a stateless backend. It answers questions about OXOX positions, an
 The engine has three layers, listed from the bottom up. Each is a separate module and uses only the layers before it in the list:
 
 1. **Game:** positions, moves, pattern detection, results. The rules, with no knowledge of any AI and no PyTorch.
-2. **AI:** chooses moves. One interface, interchangeable implementations behind it (currently pure MCTS), so the CLI doesn't depend on which one runs. An implementation's internals, such as AlphaZero's network and position encoding, are hidden from the CLI. See [AI interface](#ai-interface).
+2. **AI:** chooses moves. One interface, interchangeable implementations behind it (currently pure MCTS), so the CLI doesn't depend on which one runs, and the registry of the [engines](engines.md) the build ships. An implementation's internals, such as AlphaZero's network and position encoding, are hidden from the CLI. See [AI interface](#ai-interface).
 3. **CLI:** parses requests, calls the AI and game layers, formats the answers.
 
-Commands that need only the game layer (such as `status`) must not import PyTorch, so they answer in milliseconds.
+Commands that search nothing (such as `info`) must not import PyTorch, so they answer in milliseconds.
 
 Tools around the engine are sibling modules in the same repository:
 
-- The **match runner** builds each contestant from a commit and runs it only through its `ox-zero` command, so it measures the real builds, and takes the rules from the game layer, so no build referees its own games.
+- The **match runner** builds each contestant from a commit and runs one of its engines only through its `ox-zero` command, so it measures the real builds, and takes the rules from the game layer, so no build referees its own games.
 - **Training** uses the game layer and the AlphaZero implementation's internals (network, encoding, search statistics) directly, because self-play needs them and the CLI doesn't expose them.
 
 Frontends live in repositories of their own and talk to the engine only through the `ox-zero` command, such as the terminal analysis board, [ox-zero-tui](https://github.com/VladislavKorecky/ox-zero-tui).
@@ -44,11 +44,11 @@ An engine searches step by step and leaves the loop to the caller:
 
 The CLI owns the loop: it stops at the `--sims` and `--time` limits or on a signal, prints progress reports every `--interval` and always runs at least one step. Each engine only implements the steps, so the rules for limits, clocks and stopping are written once, and stopping early can't change which simulations run.
 
-**One engine per build.** The CLI is wired to exactly one implementation, with no flag to choose among them. Replacing it with a stronger one is a new release of the engine.
+**Named engines.** A build ships a registry of [engines](engines.md): an implementation with fixed settings under a name, such as `mcts-1`. Each request names its engine with `--engine`, and the CLI looks it up in the registry.
 
 ## MCTS engine
 
-The shipped engine is pure Monte Carlo tree search, with no neural network. It is a baseline, kept as simple as possible. Each simulation:
+`mcts-1` is pure Monte Carlo tree search, with no neural network. It is a baseline, kept as simple as possible. Each simulation:
 
 1. **Selects** a path from the root, at each node taking the child with the highest UCT score, `Q + c·√(ln N_parent / N_child)`. `Q` is the child's mean value in `−1 … +1` for the player who moved into it, and `c = √2`.
 2. **Expands** one untried move of the node it reaches. Untried moves are tried in a random order drawn from the seed.
