@@ -144,19 +144,19 @@ class AlphaZeroSearch(Search):
         if node is self._root and self._noise is not None:
             priors = self._noisy(priors)
         mover = to_move(node.position)
-        for move, prior in priors.items():
-            node.children[move] = _Node(play(node.position, move), mover, prior)
+        for move in legal_moves(node.position):  # a move the evaluator left out gets prior 0
+            node.children[move] = _Node(play(node.position, move), mover, priors.get(move, 0.0))
         node.value = value
         return value
 
     def _noisy(self, priors: Mapping[int, float]) -> dict[int, float]:
         """The priors mixed with Dirichlet noise drawn from the search's seed."""
-        moves = sorted(priors)
+        moves = legal_moves(self._root.position)
         gammas = [self._rng.gammavariate(self._noise.alpha, 1.0) for _ in moves]
         total = sum(gammas)
         eps = self._noise.epsilon
         return {
-            move: (1 - eps) * priors[move] + eps * gamma / total
+            move: (1 - eps) * priors.get(move, 0.0) + eps * gamma / total
             for move, gamma in zip(moves, gammas, strict=True)
         }
 

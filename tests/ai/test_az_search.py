@@ -124,3 +124,12 @@ def test_noise_mixes_into_the_root_priors() -> None:
         # P' = 0.75·P + 0.25·η with η ≥ 0, so no prior drops below 0.75 of its own value.
         assert all(p >= 0.75 / 25 - 1e-12 for p in snapshot.probabilities.values())
     assert snapshots[0].probabilities != snapshots[1].probabilities
+
+
+def test_a_move_left_out_by_the_evaluator_gets_prior_zero() -> None:
+    def sparse(position):
+        return {min(legal_moves(position)): 1.0}, 0.0
+
+    snapshot = run(empty_position(4), 20, sparse)
+    assert set(snapshot.visits) == set(range(16))
+    assert snapshot.best in legal_moves(empty_position(4))
