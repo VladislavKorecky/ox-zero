@@ -2,9 +2,8 @@
 and the random engine's definition: a uniformly random legal move, chosen by the seed."""
 
 import pytest
+from oxox import empty_position, legal_moves, parse_position, play
 from random_engine import RandomEngine
-
-from ox_zero.game import empty_position, legal_moves, parse_position, play
 
 # A 3×3 board with no pattern and two empty cells, 7 and 8. O is to move.
 TWO_LEFT = parse_position("XXX/XOO/O__")

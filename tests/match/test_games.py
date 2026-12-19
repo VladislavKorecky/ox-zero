@@ -3,8 +3,8 @@
 from collections.abc import Callable
 
 import pytest
+from oxox import Position, Result, legal_moves
 
-from ox_zero.game import Position, Result, legal_moves
 from ox_zero_match.engines import Budget, Engine, EngineError
 from ox_zero_match.games import play_game, play_match
 

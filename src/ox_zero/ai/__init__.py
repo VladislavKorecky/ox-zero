@@ -1,7 +1,7 @@
 """AI layer: chooses moves.
 
 One interface with interchangeable implementations behind it, and the registry of named
-engines this build ships. Uses only the game layer.
+engines this build ships. Uses only the rules, from oxox-lib.
 """
 
 from ox_zero.ai.engine import Engine, Search, Snapshot

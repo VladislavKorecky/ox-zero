@@ -13,7 +13,8 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import TextIO
 
-from ox_zero.game import SCORE_FOR_X, to_row_col
+from oxox import SCORE_FOR_X, to_row_col
+
 from ox_zero_match.builds import BuildError, RefError, install, repo_root, resolve, uncommitted_head
 from ox_zero_match.engines import Budget, BuildInfo, Engine, EngineError, build_info
 from ox_zero_match.games import BOARD_SIZE, Game, play_match

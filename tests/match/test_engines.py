@@ -5,8 +5,8 @@ from importlib.metadata import version
 from pathlib import Path
 
 import pytest
+from oxox import empty_position, play
 
-from ox_zero.game import empty_position, play
 from ox_zero_match.engines import (
     Budget,
     BuildInfo,

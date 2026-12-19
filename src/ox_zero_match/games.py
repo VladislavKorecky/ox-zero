@@ -1,10 +1,11 @@
-"""Playing games between two engines, refereed by the game layer."""
+"""Playing games between two engines, refereed by the rules from oxox-lib."""
 
 import random
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 
-from ox_zero.game import IllegalMoveError, Position, Result, empty_position, play
+from oxox import IllegalMoveError, Position, Result, empty_position, play
+
 from ox_zero_match.engines import Engine, ask_move, engine_error
 from ox_zero_match.openings import Opening
 

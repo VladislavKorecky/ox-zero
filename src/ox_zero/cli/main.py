@@ -10,11 +10,7 @@ from collections.abc import Mapping
 from contextlib import ExitStack
 from importlib.metadata import version
 
-from ox_zero.ai import ENGINES, Engine, Snapshot
-from ox_zero.cli.answers import Answer, Error, Eval, Move, MoveStats, render
-from ox_zero.cli.args import UsageError, build_parser, parse, read_format
-from ox_zero.cli.stopping import StopRequest, stop_signals
-from ox_zero.game import (
+from oxox import (
     SCORE_FOR_X,
     IllegalMoveError,
     InvalidPositionError,
@@ -28,6 +24,11 @@ from ox_zero.game import (
     to_move,
     to_row_col,
 )
+
+from ox_zero.ai import ENGINES, Engine, Snapshot
+from ox_zero.cli.answers import Answer, Error, Eval, Move, MoveStats, render
+from ox_zero.cli.args import UsageError, build_parser, parse, read_format
+from ox_zero.cli.stopping import StopRequest, stop_signals
 
 DEFAULT_SIZE = 12
 DEFAULT_SIMS = 800

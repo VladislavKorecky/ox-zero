@@ -13,7 +13,7 @@ It answers whether a change made the engine better: a new algorithm against the 
 The match runner is its own top-level package, `ox_zero_match`, started with `python -m ox_zero_match`. It is not part of the shipped distribution.
 
 - **Contestants are engines in commits.** Each contestant is one of the [engines](engines.md) of a commit of this repository, built as it was committed (see [building](#building)), and the runner talks to it only through the [CLI](cli.md) protocol. That measures each build end to end. The same engine in two commits, such as `main:mcts-1` against `HEAD:mcts-1`, tests whether a change altered its strength.
-- **The rules come from the game layer.** The runner imports `ox_zero.game` to check every move and decide when a game ends, so no build referees its own games.
+- **The rules come from oxox-lib.** The runner imports `oxox` from its own environment, not a contestant's build, to check every move and decide when a game ends, so no build referees its own games.
 
 ## Usage
 

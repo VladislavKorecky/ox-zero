@@ -19,18 +19,18 @@ The engine is a stateless backend. It answers questions about OXOX positions, an
 
 ## Layers
 
-The engine has three layers, listed from the bottom up. Each is a separate module and uses only the layers before it in the list:
+The engine has three layers, listed from the bottom up. Each uses only the layers before it in the list:
 
-1. **Game:** positions, moves, pattern detection, results. The rules, with no knowledge of any AI and no PyTorch.
+1. **Rules:** positions, moves, pattern detection, results, from [oxox-lib](https://github.com/VladislavKorecky/oxox-lib), the library every OXOX program shares. It knows nothing of any AI and needs no PyTorch.
 2. **AI:** chooses moves. One interface, interchangeable implementations behind it (currently pure MCTS), so the CLI doesn't depend on which one runs, and the registry of the [engines](engines.md) the build ships. An implementation's internals, such as AlphaZero's network and position encoding, are hidden from the CLI. See [AI interface](#ai-interface).
-3. **CLI:** parses requests, calls the AI and game layers, formats the answers.
+3. **CLI:** parses requests, calls the AI layer and the rules, formats the answers.
 
 Commands that search nothing (such as `info`) must not import PyTorch, so they answer in milliseconds.
 
 Tools around the engine are sibling modules in the same repository:
 
-- The **match runner** builds each contestant from a commit and runs one of its engines only through its `ox-zero` command, so it measures the real builds, and takes the rules from the game layer, so no build referees its own games.
-- **Training** uses the game layer and the AlphaZero implementation's internals (network, encoding, search statistics) directly, because self-play needs them and the CLI doesn't expose them.
+- The **match runner** builds each contestant from a commit and runs one of its engines only through its `ox-zero` command, so it measures the real builds, and takes the rules from oxox-lib in its own environment, so no build referees its own games.
+- **Training** uses the rules and the AlphaZero implementation's internals (network, encoding, search statistics) directly, because self-play needs them and the CLI doesn't expose them.
 
 Frontends live in repositories of their own and talk to the engine only through the `ox-zero` command, such as the terminal analysis board, [ox-zero-tui](https://github.com/VladislavKorecky/ox-zero-tui).
 

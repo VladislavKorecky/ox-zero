@@ -4,7 +4,7 @@ import json
 import subprocess
 from dataclasses import dataclass
 
-from ox_zero.game import IllegalMoveError, Mark, Position, parse_move
+from oxox import IllegalMoveError, Mark, Position, parse_move
 
 
 class EngineError(Exception):
