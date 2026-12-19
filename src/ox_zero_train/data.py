@@ -24,10 +24,11 @@ class Examples:
 
 
 def save_examples(examples: Examples, path: Path) -> None:
-    """Write examples to a compressed numpy file (.npz)."""
-    np.savez_compressed(
-        path, boards=examples.boards, policies=examples.policies, values=examples.values
-    )
+    """Write examples to a compressed numpy file (.npz format), under exactly the given name."""
+    with open(path, "wb") as file:  # a path would get ".npz" appended if it lacked it
+        np.savez_compressed(
+            file, boards=examples.boards, policies=examples.policies, values=examples.values
+        )
 
 
 def load_examples(path: Path) -> Examples:
