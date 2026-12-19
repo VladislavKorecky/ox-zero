@@ -90,7 +90,7 @@ The first simulation evaluates the root itself. The snapshot reads the root as t
 ## Distribution
 
 - **Package:** a Python package defined in `pyproject.toml` that exposes the `ox-zero` command. Development uses [uv](https://docs.astral.sh/uv/), whose lockfile (`uv.lock`) pins every dependency. Each [release](development.md#releases) attaches the built wheel and sdist, and users install the wheel with `uv tool install <wheel URL>`.
-- **Platforms:** macOS and Linux. On Windows, the engine runs under WSL, because stopping a search relies on POSIX signals.
+- **Platforms:** macOS 14 or later on Apple Silicon, and Linux. PyTorch publishes no wheels for Intel Macs or older macOS, so the engine doesn't install there. On Windows, the engine runs under WSL, because stopping a search relies on POSIX signals.
 
 ## Reproducibility
 
