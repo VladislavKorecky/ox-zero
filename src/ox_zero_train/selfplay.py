@@ -42,7 +42,7 @@ class SelfPlaySettings:
     """
 
     simulations: int = 200
-    sampled_plies: int = 8
+    sampled_plies: int = 4
     noise_total: float = 10.0
     noise_epsilon: float = 0.25
 

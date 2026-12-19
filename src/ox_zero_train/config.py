@@ -43,7 +43,7 @@ class RunConfig:
     channels: int = 32
     value_hidden: int = 64
     simulations: int = 200
-    sampled_plies: int = 8
+    sampled_plies: int = 4
     noise_total: float = 10.0
     noise_epsilon: float = 0.25
     games: int = 500
@@ -51,7 +51,7 @@ class RunConfig:
     batch: int = 256
     learning_rate: float = 1e-3
     weight_decay: float = 1e-4
-    reuse: float = 4.0
+    reuse: float = 16.0
     workers: int = 4
     device: str = "cpu"
     eval_pairs: int = 50

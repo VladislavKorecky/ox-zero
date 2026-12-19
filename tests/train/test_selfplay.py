@@ -168,3 +168,9 @@ def test_datapoints_keep_the_exact_file_name(tmp_path) -> None:
     save_datapoints(to_datapoints(empty_position(4), game), path)
     assert path.exists()
     assert len(load_datapoints(path).values) == len(game.moves)
+
+
+def test_settings_defaults() -> None:
+    settings = SelfPlaySettings()
+    assert (settings.simulations, settings.sampled_plies) == (200, 4)
+    assert (settings.noise_total, settings.noise_epsilon) == (10.0, 0.25)
