@@ -191,10 +191,12 @@ On failure, the engine prints the error as its answer, on stdout like every answ
 | 2 | `usage_error` | Unknown command or bad flags. |
 | 3 | `invalid_position` | The cell count isn't a valid board, or the mark counts leave nobody to move. |
 | 4 | `illegal_move` | A move in `--moves` is malformed or illegal. |
+| 5 | `weights_unavailable` | The engine's network weights can't be downloaded, or don't match their hash (see [engines](engines/README.md#weights)). |
+| 6 | `unsupported_board` | The engine can't play a board of this size, such as a network trained for another one. |
 
 A process killed by a second stop signal has no answer; shells report 130 or 143 (see [stopping](#stopping)).
 
-When a request has several problems, the first failing check decides the error. Checks run in the order usage, position, moves.
+When a request has several problems, the first failing check decides the error. Checks run in the order usage, position, moves, board size, weights. A finished game is answered without the engine, so it needs neither a supported board size nor weights.
 
 ## Process behaviour
 

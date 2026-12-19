@@ -12,6 +12,12 @@ A build ships several engines, listed in its registry, `ENGINES` in `src/ox_zero
 |---|---|
 | `mcts-1` | Pure Monte Carlo tree search with random rollouts and `c = √2` (see [pure MCTS](mcts.md)). |
 
+## Weights
+
+A network engine's registry entry holds its network's shape and the SHA-256 hash of its weights file, so the entry pins its play. The files are release assets of [ox-zero-weights](https://github.com/VladislavKorecky/ox-zero-weights): each release's tag and file name are the file's hash. The program downloads a file the first time an engine starts a search, checks its hash and keeps it in a cache shared by every build: `~/Library/Caches/ox-zero/weights` on macOS, `$XDG_CACHE_HOME/ox-zero/weights` or `~/.cache/ox-zero/weights` on Linux. The hash is the identity, so the hosting can move without changing any engine. A file that can't be downloaded, or doesn't match its hash, is a [`weights_unavailable`](../cli.md#errors) error.
+
+A network engine plays only the board size its network was trained for. Any other size is an [`unsupported_board`](../cli.md#errors) error, raised before anything is downloaded.
+
 ## How engines play
 
 - [AlphaZero](alphazero.md): the network engines' search, network and position encoding.
