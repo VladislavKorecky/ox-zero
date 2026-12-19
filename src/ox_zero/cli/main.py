@@ -6,9 +6,11 @@ import sys
 import time
 import traceback
 from argparse import Namespace
+from collections.abc import Mapping
 from contextlib import ExitStack
+from importlib.metadata import version
 
-from ox_zero.ai import Engine, MctsEngine, Snapshot
+from ox_zero.ai import ENGINES, Engine, Snapshot
 from ox_zero.cli.answers import Answer, Error, Eval, Move, MoveStats, render
 from ox_zero.cli.args import UsageError, build_parser, parse, read_format
 from ox_zero.cli.stopping import StopRequest, stop_signals
@@ -30,9 +32,6 @@ from ox_zero.game import (
 DEFAULT_SIZE = 12
 DEFAULT_SIMS = 800
 
-# One engine per build (docs/design/architecture.md#ai-interface).
-ENGINE: Engine = MctsEngine()
-
 _ERRORS: dict[type[Exception], tuple[str, int]] = {
     UsageError: ("usage_error", 2),
     InvalidPositionError: ("invalid_position", 3),
@@ -40,22 +39,22 @@ _ERRORS: dict[type[Exception], tuple[str, int]] = {
 }
 
 
-def main(argv: list[str] | None = None, engine: Engine = ENGINE) -> int:
-    """Answer one request and return the exit code."""
+def main(argv: list[str] | None = None, engines: Mapping[str, Engine] = ENGINES) -> int:
+    """Answer one request with the named `engines` and return the exit code."""
     if argv is None:
         argv = sys.argv[1:]
     if not argv:
-        build_parser().print_help(sys.stderr)
+        build_parser(engines).print_help(sys.stderr)
         return 2
     output_format = read_format(argv)
     # Searches keep handling stop signals until their answer is written (cli.md#stopping).
     with ExitStack() as signal_handling:
         try:
-            request = parse(argv)
+            request = parse(argv, engines)
             stop = StopRequest()
             if request.command in _SEARCHES:
                 stop = signal_handling.enter_context(stop_signals())
-            answer = _COMMANDS[request.command](request, engine, stop)
+            answer = _COMMANDS[request.command](request, engines, stop)
         except SystemExit as exit_:  # argparse has printed help
             return _write("", exit_.code if isinstance(exit_.code, int) else 0)
         except BrokenPipeError:  # the reader left while argparse printed help
@@ -72,21 +71,14 @@ def main(argv: list[str] | None = None, engine: Engine = ENGINE) -> int:
         return _write(render(answer, output_format), 0)
 
 
-def _status(request: Namespace, engine: Engine, stop: StopRequest) -> Answer:
-    """Answer `status`: the game status, the side to move and the legal moves. No search."""
-    position = _position(request)
-    mover = to_move(position)
-    return Answer(
-        (
-            ("status", position.result.value),
-            ("to_move", None if mover is None else mover.name.lower()),
-            ("legal", tuple(_move(move, position.n) for move in legal_moves(position))),
-        )
-    )
+def _info(request: Namespace, engines: Mapping[str, Engine], stop: StopRequest) -> Answer:
+    """Answer `info`: this build's version and the names of its engines."""
+    return Answer((("version", version("ox-zero")), ("engines", tuple(sorted(engines)))))
 
 
-def _search(request: Namespace, engine: Engine, stop: StopRequest) -> Answer:
-    """Answer `move` or `analyse`: search, then report what the verbosity asks for.
+def _search(request: Namespace, engines: Mapping[str, Engine], stop: StopRequest) -> Answer:
+    """Answer `move` or `analyse` with the requested engine: search, then report what the
+    verbosity asks for.
 
     `move` stops at its limits, `analyse` prints a progress report every interval, and both
     stop at a stop signal. Every search completes at least one simulation.
@@ -103,7 +95,7 @@ def _search(request: Namespace, engine: Engine, stop: StopRequest) -> Answer:
         sims_limit, time_limit, interval = None, None, request.interval
     seed = secrets.randbits(64) if request.seed is None else request.seed
 
-    search = engine.start(position, seed)
+    search = engines[request.engine].start(position, seed)
     started = time.monotonic()  # the clocks count searching, not the engine's startup
     simulations = 0
     next_report = interval
@@ -124,7 +116,7 @@ def _search(request: Namespace, engine: Engine, stop: StopRequest) -> Answer:
     return _answer(search.snapshot(), position, request.verbosity, elapsed_ms)
 
 
-_COMMANDS = {"move": _search, "analyse": _search, "status": _status}
+_COMMANDS = {"move": _search, "analyse": _search, "info": _info}
 _SEARCHES = ("move", "analyse")
 
 

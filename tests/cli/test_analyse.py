@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 import pytest
+from cli_requests import with_engine
 from random_engine import RandomEngine
 
 from ox_zero.cli import main
@@ -60,7 +61,8 @@ def restore_signal_handlers():
 
 
 def run(capsys, *argv: str, engine) -> tuple[int, str]:
-    code = main(list(argv), engine=engine)
+    """Answer the request with `engine` registered as `test`."""
+    code = main(with_engine(argv), engines={"test": engine})
     return code, capsys.readouterr().out
 
 
@@ -215,13 +217,13 @@ class Engine:
     def start(self, position, seed):
         return Search(RandomEngine().start(position, seed))
 
-sys.exit(main(engine=Engine()))
+sys.exit(main(engines={"test": Engine()}))
 """.replace("TESTS_DIR", repr(str(Path(__file__).parents[1])))
 
 
 def spawn(delay: float, *argv: str) -> subprocess.Popen:
     return subprocess.Popen(
-        [sys.executable, "-c", SCRIPT, str(delay), *argv],
+        [sys.executable, "-c", SCRIPT, str(delay), *with_engine(argv)],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -329,7 +331,7 @@ def test_inherited_ignore_is_respected() -> None:
     # Shells start background jobs with SIGINT ignored, so a Ctrl-C meant for the foreground
     # job reaches them harmlessly; the search must keep ignoring it.
     process = subprocess.Popen(
-        [sys.executable, "-c", SCRIPT, "0.01", "analyse", "--interval", "5"],
+        [sys.executable, "-c", SCRIPT, "0.01", *with_engine(["analyse", "--interval", "5"])],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,

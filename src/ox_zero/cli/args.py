@@ -1,6 +1,7 @@
 """Reading a request from the command line, as specified in docs/design/cli.md#inputs."""
 
 import argparse
+from collections.abc import Collection
 from importlib.metadata import version
 from typing import NoReturn
 
@@ -51,8 +52,11 @@ def read_format(argv: list[str]) -> str:
     return known.format[-1] if known.format and known.format[-1] in FORMATS else "text"
 
 
-def build_parser() -> argparse.ArgumentParser:
-    """The parser for every command and its flags, as listed in docs/design/cli.md#flags."""
+def build_parser(engines: Collection[str]) -> argparse.ArgumentParser:
+    """The parser for every command and its flags, as listed in docs/design/cli.md#flags.
+
+    `--engine` takes the names in `engines`.
+    """
     parser = _Parser(
         prog="ox-zero", description="Answers questions about OXOX positions, one call at a time."
     )
@@ -61,16 +65,19 @@ def build_parser() -> argparse.ArgumentParser:
 
     move = commands.add_parser("move", help="find a move to play")
     analyse = commands.add_parser("analyse", help="search until stopped, reporting progress")
-    status = commands.add_parser("status", help="side to move, result and legal moves")
+    info = commands.add_parser("info", help="this build's version and engines")
 
-    for command in (move, analyse, status):
+    for command in (move, analyse, info):
+        command.add_argument("--format", choices=FORMATS, default="text", help="output format")
+
+    for command in (move, analyse):
+        command.add_argument(
+            "--engine", required=True, choices=sorted(engines), help="the engine that searches"
+        )
         command.add_argument("--position", help="starting position, cells in flat-index order")
         command.add_argument(
             "--moves", nargs="*", default=[], metavar="M", help="moves played on top of it"
         )
-        command.add_argument("--format", choices=FORMATS, default="text", help="output format")
-
-    for command in (move, analyse):
         command.add_argument("--seed", type=int, help="seed for every random choice in the search")
         command.add_argument("--verbosity", type=int, choices=(0, 1, 2), default=1)
 
@@ -86,9 +93,9 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def parse(argv: list[str]) -> argparse.Namespace:
+def parse(argv: list[str], engines: Collection[str]) -> argparse.Namespace:
     """The parsed request. Raises UsageError, or SystemExit(0) after printing help."""
-    return build_parser().parse_args(argv)
+    return build_parser(engines).parse_args(argv)
 
 
 def _positive(text: str) -> int:

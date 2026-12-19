@@ -33,7 +33,9 @@ class MoveStats:
 
 
 # Every kind of value a field can hold; each format has one notation per kind.
-type Value = str | int | None | Move | Eval | tuple[Move, ...] | tuple[MoveStats, ...]
+type Value = (
+    str | int | None | Move | Eval | tuple[str, ...] | tuple[Move, ...] | tuple[MoveStats, ...]
+)
 
 
 @dataclass(frozen=True)

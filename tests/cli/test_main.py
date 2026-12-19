@@ -1,10 +1,11 @@
-"""CLI tests for `move` and `status`. Expected values come from docs/design/cli.md."""
+"""CLI tests for `move`, `info` and engine choice. Expected values come from docs/design/cli.md."""
 
 import importlib.metadata
 import json
 from dataclasses import dataclass
 
 import pytest
+from cli_requests import with_engine
 from random_engine import RandomEngine
 
 from ox_zero.ai import Snapshot
@@ -15,7 +16,9 @@ DRAW = "XXX/XXO/OOO"  # Full, without a pattern.
 
 
 def run(capsys, *argv: str, engine=None) -> tuple[int, str]:
-    code = main(list(argv), engine=RandomEngine() if engine is None else engine)
+    """Answer the request with `engine` (a RandomEngine by default) registered as `test`."""
+    engines = {"test": RandomEngine() if engine is None else engine}
+    code = main(with_engine(argv), engines=engines)
     return code, capsys.readouterr().out
 
 
@@ -42,7 +45,7 @@ def test_bare_command_prints_help_to_stderr(capsys) -> None:
     assert "usage" in captured.err
 
 
-@pytest.mark.parametrize("argv", [["--help"], ["-h"], ["move", "--help"], ["status", "-h"]])
+@pytest.mark.parametrize("argv", [["--help"], ["-h"], ["move", "--help"], ["info", "-h"]])
 def test_help_prints_to_stdout(capsys, argv) -> None:
     assert main(argv) == 0
     assert "usage" in capsys.readouterr().out
@@ -58,10 +61,13 @@ def test_version_prints_name_and_version_to_stdout(capsys, argv) -> None:
     "argv",
     [
         ["move", "--version"],  # --version stands alone, before any command
-        ["status", "--version"],
+        ["info", "--version"],
         ["play"],  # unknown command
-        ["status", "--sims", "5"],  # flag the command doesn't take
-        ["status", "--verbosity", "1"],
+        ["status"],  # removed in 1.0.0: the rules come from oxox-lib
+        ["info", "--sims", "5"],  # flag the command doesn't take
+        ["info", "--verbosity", "1"],
+        ["info", "--moves", "5,5"],
+        ["info", "--engine", "test"],
         ["move", "--interval", "5"],
         ["move", "--mov", "5,5"],  # abbreviations aren't flags
         ["move", "--sims", "0"],
@@ -71,8 +77,10 @@ def test_version_prints_name_and_version_to_stdout(capsys, argv) -> None:
         ["move", "--seed", "x"],
         ["move", "--moves", "5,5", "-x"],  # a token starting with - and no digit is a flag
         ["move", "stray"],
-        ["status", "--moves", "5,5", "--moves", "6,6"],  # every flag at most once
-        ["status", "--position", "_" * 9, "--position", "_" * 9],
+        ["move", "--moves", "5,5", "--moves", "6,6"],  # every flag at most once
+        ["move", "--position", "_" * 9, "--position", "_" * 9],
+        ["move", "--engine", "test", "--engine", "test"],
+        ["move", "--engine"],  # the flag needs a name
         ["move", "--sims", "5", "--sims", "6"],
         ["move", "--format", "json", "--format", "json"],
     ],
@@ -82,7 +90,7 @@ def test_usage_errors(capsys, argv) -> None:
 
 
 def test_usage_error_in_text(capsys) -> None:
-    code, out = run(capsys, "status", "--sims", "5")
+    code, out = run(capsys, "info", "--sims", "5")
     assert code == 2
     assert out.startswith("? usage_error: ")
     assert out.endswith("\n\n")
@@ -90,7 +98,7 @@ def test_usage_error_in_text(capsys) -> None:
 
 
 def test_invalid_format_gets_a_text_error(capsys) -> None:
-    code, out = run(capsys, "status", "--format", "xml")
+    code, out = run(capsys, "info", "--format", "xml")
     assert code == 2
     assert out.startswith("? usage_error: ")
 
@@ -100,7 +108,7 @@ def test_invalid_format_gets_a_text_error(capsys) -> None:
 
 @pytest.mark.parametrize("position", ["X_O", "XX" + "_" * 7, "O" + "_" * 8])
 def test_invalid_positions(capsys, position) -> None:
-    assert error_code(capsys, "status", "--position", position) == (3, "invalid_position")
+    assert error_code(capsys, "move", "--position", position) == (3, "invalid_position")
 
 
 @pytest.mark.parametrize(
@@ -114,18 +122,18 @@ def test_invalid_positions(capsys, position) -> None:
     ],
 )
 def test_illegal_moves(capsys, moves) -> None:
-    assert error_code(capsys, "status", "--moves", *moves) == (4, "illegal_move")
+    assert error_code(capsys, "move", "--moves", *moves) == (4, "illegal_move")
 
 
 def test_move_after_the_end_is_illegal(capsys) -> None:
-    assert error_code(capsys, "status", "--position", WON_BY_O, "--moves", "2,2") == (
+    assert error_code(capsys, "move", "--position", WON_BY_O, "--moves", "2,2") == (
         4,
         "illegal_move",
     )
 
 
 def test_illegal_move_error_names_the_move(capsys) -> None:
-    _, answer = run_json(capsys, "status", "--position", WON_BY_O, "--moves", "2,2")
+    _, answer = run_json(capsys, "move", "--position", WON_BY_O, "--moves", "2,2")
     assert "2,2" in answer["error"]["message"]
 
 
@@ -140,31 +148,57 @@ def test_check_order_position_before_moves(capsys) -> None:
     )
 
 
-# --- status --------------------------------------------------------------------------------
+# --- Engines -------------------------------------------------------------------------------
 
 
-def test_status_of_the_default_board(capsys) -> None:
-    code, answer = run_json(capsys, "status")
+@pytest.mark.parametrize("command", ["move", "analyse"])
+def test_without_engine_is_a_usage_error(capsys, command) -> None:
+    code = main([command, "--format", "json"], engines={"test": RandomEngine()})
+    answer = json.loads(capsys.readouterr().out)
+    assert (code, answer["error"]["code"]) == (2, "usage_error")
+    assert "--engine" in answer["error"]["message"]
+
+
+def test_an_unknown_engine_is_a_usage_error_naming_the_engines(capsys) -> None:
+    code, answer = run_json(capsys, "move", "--engine", "large-9")
+    assert (code, answer["error"]["code"]) == (2, "usage_error")
+    assert "large-9" in answer["error"]["message"]
+    assert "test" in answer["error"]["message"]
+
+
+def test_the_named_engine_answers(capsys) -> None:
+    engines = {"plus": FixedEngine(0.5), "minus": FixedEngine(-0.5)}
+    for name, expected in [("plus", 0.5), ("minus", -0.5)]:
+        code = main(["move", "--engine", name, "--format", "json"], engines=engines)
+        assert code == 0
+        assert json.loads(capsys.readouterr().out)["eval"] == expected
+
+
+# --- info ----------------------------------------------------------------------------------
+
+
+def test_info_names_the_version_and_engines(capsys) -> None:
+    engines = {"b-1": RandomEngine(), "a-2": RandomEngine()}
+    code = main(["info", "--format", "json"], engines=engines)
     assert code == 0
-    assert list(answer) == ["final", "status", "to_move", "legal"]
-    assert answer["status"] == "ongoing"
-    assert answer["to_move"] == "x"
-    assert len(answer["legal"]) == 144
-    assert answer["legal"][:2] == [[0, 0], [0, 1]]
+    answer = json.loads(capsys.readouterr().out)
+    assert answer == {
+        "final": True,
+        "version": importlib.metadata.version("ox-zero"),
+        "engines": ["a-2", "b-1"],
+    }
 
 
-def test_status_in_text(capsys) -> None:
-    code, out = run(capsys, "status", "--position", "XO_/___/___", "--moves", "1,1")
+def test_info_in_text(capsys) -> None:
+    code = main(["info"], engines={"b-1": RandomEngine(), "a-2": RandomEngine()})
     assert code == 0
-    assert out == "= ongoing\n  to_move o\n  legal 0,2 1,0 1,2 2,0 2,1 2,2\n\n"
+    version = importlib.metadata.version("ox-zero")
+    assert capsys.readouterr().out == f"= {version}\n  engines a-2 b-1\n\n"
 
 
-def test_status_of_a_finished_game(capsys) -> None:
-    code, out = run(capsys, "status", "--position", DRAW)
-    assert code == 0
-    assert out == "= draw\n  to_move none\n  legal none\n\n"
-    _, answer = run_json(capsys, "status", "--position", WON_BY_O)
-    assert answer == {"final": True, "status": "o_wins", "to_move": None, "legal": []}
+def test_the_shipped_build_lists_its_engines(capsys) -> None:
+    assert main(["info", "--format", "json"]) == 0
+    assert "mcts-1" in json.loads(capsys.readouterr().out)["engines"]
 
 
 # --- move ----------------------------------------------------------------------------------
@@ -341,11 +375,13 @@ def test_subclassed_errors_keep_their_code(capsys, monkeypatch) -> None:
         raise TooSmallError("too small")
 
     monkeypatch.setattr(cli_main, "parse_position", raise_too_small)
-    assert error_code(capsys, "status", "--position", "X") == (3, "invalid_position")
+    assert error_code(capsys, "move", "--position", "X") == (3, "invalid_position")
 
 
 def test_shipped_engine_takes_an_immediate_win(capsys) -> None:
     # X at 5,6 and O at 5,7: X wins at once with 5,8 (X O X), and no other move wins.
-    code = main(["move", "--moves", "5,6", "5,7", "--seed", "0", "--verbosity", "0"])
+    code = main(
+        ["move", "--engine", "mcts-1", "--moves", "5,6", "5,7", "--seed", "0", "--verbosity", "0"]
+    )
     assert code == 0
     assert capsys.readouterr().out == "= 5,8\n\n"
