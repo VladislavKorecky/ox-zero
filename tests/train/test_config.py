@@ -82,3 +82,19 @@ def test_an_integer_may_stand_for_a_float(tmp_path) -> None:
 def test_refuses_values_out_of_range(fields) -> None:
     with pytest.raises(ConfigError):
         RunConfig(seed=1, **fields)
+
+
+def test_evaluation_defaults() -> None:
+    assert (RunConfig(seed=1).eval_pairs, RunConfig(seed=1).eval_simulations) == (50, 100)
+
+
+@pytest.mark.parametrize("fields", [{"eval_pairs": 0}, {"eval_simulations": 0}])
+def test_refuses_evaluation_values_out_of_range(fields) -> None:
+    with pytest.raises(ConfigError):
+        RunConfig(seed=1, **fields)
+
+
+def test_refuses_more_pairs_than_the_board_has_openings() -> None:
+    RunConfig(seed=1, n=3, eval_pairs=9)  # a 3×3 board has 9 distinct openings
+    with pytest.raises(ConfigError):
+        RunConfig(seed=1, n=3, eval_pairs=10)
