@@ -62,7 +62,7 @@ uv run python -m ox_zero_train resume runs/NAME [--generations N]
 | `games` | 500 | Self-play games per generation. |
 | `window` | 10 | Generations whose datapoints training draws from. |
 | `batch`, `learning_rate`, `weight_decay` | 256, 0.001, 0.0001 | AdamW training. |
-| `learning_rate_drops` | `[]` | Generations from which the learning rate is divided by 10, each drop compounding: `[70, 90]` trains generations 1–69 at `learning_rate`, 70–89 at a tenth of it and 90 on at a hundredth. Without drops the rate is constant. A late drop lets the network settle once the run has levelled off. |
+| `learning_rate_drops` | `[]` | Generations from which the learning rate is divided by 10, each drop compounding: `[70, 90]` trains generations 1–69 at `learning_rate`, 70–89 at a tenth of it and 90 on at a hundredth. Without drops the rate is constant. A late drop lets the network settle once the run has levelled off. AdamW decays weights by `learning_rate × weight_decay` per step, so each drop weakens weight decay tenfold too, as the schedule does in AdamW's paper. |
 | `reuse` | 16 | How often each new datapoint is drawn on average over its life in the window, whatever the window's size: steps per generation × batch ÷ new datapoints. Training stays a small share of a generation's time (under a tenth for a 4×32 network). |
 | `workers` | 4 | Self-play processes. |
 | `device` | `cpu` | Where the network trains: `cpu`, or `mps` for the Apple GPU. Self-play always runs on the CPU. |
