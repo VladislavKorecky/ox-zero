@@ -18,8 +18,16 @@ from oxox import (
 
 from ox_zero.ai.alphazero.encoding import relative_board
 from ox_zero.ai.alphazero.network import NetworkShape, PolicyValueNet, save_weights
-from ox_zero_train.data import load_datapoints
-from ox_zero_train.selfplay import Game, SelfPlaySettings, play_game, self_play, to_datapoints
+from ox_zero_train.data import concatenate, load_datapoints
+from ox_zero_train.selfplay import (
+    Game,
+    SelfPlaySettings,
+    SelfPlayStats,
+    play_game,
+    self_play,
+    self_play_stats,
+    to_datapoints,
+)
 
 FAST = SelfPlaySettings(simulations=16, sampled_plies=4)
 SHAPE = NetworkShape(n=4, blocks=1, channels=4, value_hidden=4)
@@ -174,3 +182,13 @@ def test_settings_defaults() -> None:
     settings = SelfPlaySettings()
     assert (settings.simulations, settings.sampled_plies) == (200, 4)
     assert (settings.noise_total, settings.noise_epsilon) == (10.0, 0.25)
+
+
+def test_self_play_stats_count_results_and_plies() -> None:
+    start = empty_position(4)
+    # X wins in 3 plies (X O X in row 0), and O wins in 4 (O X O in row 1).
+    x_win = Game((0, 1, 2), ((0.0,) * 16,) * 3, Result.X_WINS)
+    o_win = Game((5, 4, 15, 6), ((0.0,) * 16,) * 4, Result.O_WINS)
+    data = concatenate([to_datapoints(start, x_win), to_datapoints(start, o_win)])
+    stats = self_play_stats(data)
+    assert stats == SelfPlayStats(x_wins=1, o_wins=1, draws=0, mean_plies=3.5)

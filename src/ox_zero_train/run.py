@@ -33,7 +33,7 @@ from ox_zero_train.config import RunConfig, load_config, write_config
 from ox_zero_train.data import concatenate, load_datapoints
 from ox_zero_train.evaluation import EvaluationGame, evaluate, opponents
 from ox_zero_train.rating import Outcome, Rating, fit
-from ox_zero_train.selfplay import self_play
+from ox_zero_train.selfplay import self_play, self_play_stats
 from ox_zero_train.train import steps_for, train
 
 
@@ -128,6 +128,10 @@ def _build_generation(directory: Path, config: RunConfig, k: int) -> None:
     if k > 1:
         state = torch.load(previous / "optimizer.pt", map_location="cpu", weights_only=True)
         optimizer.load_state_dict(state)
+    # After loading, which restores the rate the previous generation trained with.
+    learning_rate = config.learning_rate_at(k)
+    for group in optimizer.param_groups:
+        group["lr"] = learning_rate
     steps = steps_for(len(new.values), config.reuse, config.batch)
     result = train(network, optimizer, window, steps, config.batch, train_seed, config.device)
     network.to("cpu").eval()
@@ -153,6 +157,8 @@ def _build_generation(directory: Path, config: RunConfig, k: int) -> None:
         "datapoints": len(new.values),
         "window": len(window.values),
         "steps": steps,
+        "learning_rate": learning_rate,
+        "self_play": vars(self_play_stats(new)),
         "policy_loss": result.policy,
         "value_loss": result.value,
         "evaluation": {

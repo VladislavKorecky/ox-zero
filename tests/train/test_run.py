@@ -8,6 +8,7 @@ import json
 import math
 
 import pytest
+import torch
 
 from ox_zero_train.config import RunConfig, load_config
 from ox_zero_train.data import load_datapoints
@@ -176,3 +177,26 @@ def test_resume_refuses_a_run_without_evaluation_games(tmp_path) -> None:
     (generation(run, 1) / "evaluation.jsonl").unlink()  # as a run made before evaluation
     with pytest.raises(RunError, match="evaluation"):
         resume(run, generations=2)
+
+
+def test_training_follows_the_learning_rate_schedule(tmp_path) -> None:
+    run = tmp_path / "run"
+    config = RunConfig(seed=4, learning_rate=1e-3, learning_rate_drops=(2, 3), **TINY)
+    start(run, config, generations=3)
+    expected = {1: 1e-3, 2: 1e-4, 3: 1e-5}
+    for entry in log(run):
+        assert entry["learning_rate"] == pytest.approx(expected[entry["generation"]])
+    for k, rate in expected.items():
+        # The saved optimiser state carries the rate it trained with, not the one it loaded.
+        state = torch.load(generation(run, k) / "optimizer.pt", weights_only=True)
+        assert state["param_groups"][0]["lr"] == pytest.approx(rate)
+
+
+def test_the_log_summarises_each_generations_self_play(tmp_path) -> None:
+    run = tmp_path / "run"
+    config = RunConfig(seed=6, **TINY)
+    start(run, config, generations=2)
+    for entry in log(run):
+        stats = entry["self_play"]
+        assert stats["x_wins"] + stats["o_wins"] + stats["draws"] == config.games
+        assert stats["mean_plies"] == pytest.approx(entry["datapoints"] / config.games)

@@ -98,3 +98,63 @@ def test_refuses_more_pairs_than_the_board_has_openings() -> None:
     RunConfig(seed=1, n=3, eval_pairs=9)  # a 3×3 board has 9 distinct openings
     with pytest.raises(ConfigError):
         RunConfig(seed=1, n=3, eval_pairs=10)
+
+
+# The learning-rate schedule: the rate is divided by 10 from each generation listed in
+# learning_rate_drops onwards, and stays constant without drops.
+
+
+def test_the_learning_rate_is_constant_by_default() -> None:
+    config = RunConfig(seed=1)
+    assert config.learning_rate_drops == ()
+    assert [config.learning_rate_at(k) for k in (1, 50, 1000)] == [1e-3] * 3
+
+
+def test_each_drop_divides_the_learning_rate_by_ten_from_its_generation() -> None:
+    config = RunConfig(seed=1, learning_rate=1e-3, learning_rate_drops=(70, 90))
+    assert config.learning_rate_at(1) == pytest.approx(1e-3)
+    assert config.learning_rate_at(69) == pytest.approx(1e-3)
+    assert config.learning_rate_at(70) == pytest.approx(1e-4)
+    assert config.learning_rate_at(89) == pytest.approx(1e-4)
+    assert config.learning_rate_at(90) == pytest.approx(1e-5)
+    assert config.learning_rate_at(500) == pytest.approx(1e-5)
+
+
+def test_drops_round_trip_and_read_from_a_toml_list(tmp_path) -> None:
+    config = RunConfig(seed=1, learning_rate_drops=(70, 90))
+    path = tmp_path / "config.toml"
+    write_config(config, path)
+    assert load_config(path) == config
+    overrides = tmp_path / "my.toml"
+    overrides.write_text("learning_rate_drops = [70, 90]\n")
+    assert RunConfig(seed=1, **read_overrides(overrides)).learning_rate_drops == (70, 90)
+
+
+def test_a_config_written_before_drops_existed_still_loads(tmp_path) -> None:
+    path = tmp_path / "config.toml"
+    write_config(RunConfig(seed=1), path)
+    lines = path.read_text().splitlines()
+    path.write_text("\n".join(line for line in lines if "drops" not in line) + "\n")
+    assert load_config(path).learning_rate_drops == ()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "learning_rate_drops = 70\n",  # not a list
+        'learning_rate_drops = ["70"]\n',  # not integers
+        "learning_rate_drops = [true]\n",  # a boolean isn't a generation
+        "learning_rate_drops = [70.5]\n",  # nor is a float
+    ],
+)
+def test_overrides_refuse_bad_drops(tmp_path, text: str) -> None:
+    path = tmp_path / "bad.toml"
+    path.write_text(text)
+    with pytest.raises(ConfigError):
+        read_overrides(path)
+
+
+@pytest.mark.parametrize("drops", [(0,), (90, 70), (70, 70)])
+def test_drops_must_be_increasing_generations_from_one(drops) -> None:
+    with pytest.raises(ConfigError):
+        RunConfig(seed=1, learning_rate_drops=drops)

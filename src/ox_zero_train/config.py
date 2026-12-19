@@ -10,6 +10,7 @@ import json
 import math
 import tomllib
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -32,8 +33,9 @@ class RunConfig:
     network's shape. simulations, sampled_plies, noise_total, noise_epsilon: self-play, as in
     SelfPlaySettings. games: self-play games per generation. window: how many recent
     generations' datapoints training draws from. batch, learning_rate, weight_decay: AdamW
-    training. reuse: how often each new datapoint is drawn on average. workers: self-play
-    processes. device: where the network trains. eval_pairs, eval_simulations: the opening
+    training. learning_rate_drops: generations from which the learning rate is divided by 10,
+    each drop compounding. reuse: how often each new datapoint is drawn on average. workers:
+    self-play processes. device: where the network trains. eval_pairs, eval_simulations: the opening
     pairs each new generation plays against earlier ones, and the search budget per move there.
     """
 
@@ -51,6 +53,7 @@ class RunConfig:
     batch: int = 256
     learning_rate: float = 1e-3
     weight_decay: float = 1e-4
+    learning_rate_drops: tuple[int, ...] = ()
     reuse: float = 16.0
     workers: int = 4
     device: str = "cpu"
@@ -80,6 +83,11 @@ class RunConfig:
         for name in ("learning_rate", "reuse"):
             if not getattr(self, name) > 0:
                 raise ConfigError(f"{name} must be positive, not {getattr(self, name)}")
+        drops = self.learning_rate_drops
+        if any(drop < 1 for drop in drops) or any(a >= b for a, b in pairwise(drops)):
+            raise ConfigError(
+                f"learning_rate_drops must be increasing generations from 1, not {list(drops)}"
+            )
         if self.weight_decay < 0:
             raise ConfigError(f"weight_decay can't be negative: {self.weight_decay}")
         if self.device not in DEVICES:
@@ -94,6 +102,12 @@ class RunConfig:
             _ = self.self_play  # SelfPlaySettings checks its own fields
         except ValueError as error:
             raise ConfigError(str(error)) from error
+
+    def learning_rate_at(self, generation: int) -> float:
+        """The learning rate generation `generation` trains with: divided by 10 for every drop
+        at or before it."""
+        drops = sum(1 for drop in self.learning_rate_drops if drop <= generation)
+        return self.learning_rate / 10**drops
 
     @property
     def shape(self) -> NetworkShape:
@@ -125,15 +139,25 @@ def read_overrides(path: Path) -> dict[str, Any]:
         expected = _TYPES.get(name)
         if expected is None:
             raise ConfigError(f"{path}: unknown setting {name!r}")
-        # bool is a subclass of int, and TOML integers may stand for floats.
-        ok = not isinstance(value, bool) and (
-            isinstance(value, expected) or (expected is float and isinstance(value, int))
-        )
+        if expected == tuple[int, ...]:
+            if not isinstance(value, list) or not all(_is_int(item) for item in value):
+                raise ConfigError(f"{path}: {name} must be a list of integers, not {value!r}")
+            values[name] = tuple(value)
+            continue
+        # TOML integers may stand for floats.
+        ok = _is_int(value) if expected is int else isinstance(value, expected)
+        if expected is float:
+            ok = ok or _is_int(value)
         if not ok:
             raise ConfigError(f"{path}: {name} must be {expected.__name__}, not {value!r}")
         if expected is float:
             values[name] = float(value)
     return values
+
+
+def _is_int(value: Any) -> bool:
+    """Whether a TOML value is an integer; bool is a subclass of int but isn't one."""
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def write_config(config: RunConfig, path: Path) -> None:
