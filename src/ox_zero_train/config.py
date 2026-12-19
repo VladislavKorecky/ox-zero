@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from ox_zero.ai.alphazero.network import NetworkShape
+from ox_zero_match.openings import allowed_openings
 from ox_zero_train.selfplay import SelfPlaySettings
 
 DEVICES = ("cpu", "mps")
@@ -32,7 +33,8 @@ class RunConfig:
     SelfPlaySettings. games: self-play games per generation. window: how many recent
     generations' datapoints training draws from. batch, learning_rate, weight_decay: AdamW
     training. reuse: how often each new datapoint is drawn on average. workers: self-play
-    processes. device: where the network trains.
+    processes. device: where the network trains. eval_pairs, eval_simulations: the opening
+    pairs each new generation plays against earlier ones, and the search budget per move there.
     """
 
     seed: int
@@ -52,6 +54,8 @@ class RunConfig:
     reuse: float = 4.0
     workers: int = 4
     device: str = "cpu"
+    eval_pairs: int = 50
+    eval_simulations: int = 100
 
     def __post_init__(self) -> None:
         for field in dataclasses.fields(self):
@@ -61,7 +65,16 @@ class RunConfig:
         for name, minimum in (("n", 3), ("blocks", 0)):
             if getattr(self, name) < minimum:
                 raise ConfigError(f"{name} must be at least {minimum}, not {getattr(self, name)}")
-        for name in ("channels", "value_hidden", "games", "window", "batch", "workers"):
+        for name in (
+            "channels",
+            "value_hidden",
+            "games",
+            "window",
+            "batch",
+            "workers",
+            "eval_pairs",
+            "eval_simulations",
+        ):
             if getattr(self, name) < 1:
                 raise ConfigError(f"{name} must be at least 1, not {getattr(self, name)}")
         for name in ("learning_rate", "reuse"):
@@ -71,6 +84,12 @@ class RunConfig:
             raise ConfigError(f"weight_decay can't be negative: {self.weight_decay}")
         if self.device not in DEVICES:
             raise ConfigError(f"device must be one of {', '.join(DEVICES)}, not {self.device!r}")
+        available = len(allowed_openings(self.n))
+        if self.eval_pairs > available:
+            raise ConfigError(
+                f"eval_pairs is {self.eval_pairs}, but a {self.n}×{self.n} board has only "
+                f"{available} distinct openings"
+            )
         try:
             _ = self.self_play  # SelfPlaySettings checks its own fields
         except ValueError as error:
