@@ -54,10 +54,11 @@ def fake_builds(tmp_path, monkeypatch) -> dict:
 def run(
     tmp_path, capsys, *, a="first", b="first", pairs=2, seed=3, budget=("--sims", "1")
 ) -> tuple[int, list, str, str]:
+    """Run a match between fake engine modes `a` and `b`, each playing its engine `fake-1`."""
     out = tmp_path / f"match-{a}-{b}-{seed}-{len(list(tmp_path.iterdir()))}.jsonl"
     code = main(
         [
-            "--engine-a", a, "--engine-b", b,
+            "--engine-a", f"{a}:fake-1", "--engine-b", f"{b}:fake-1",
             "--pairs", str(pairs), *budget, "--seed", str(seed), "--out", str(out),
         ]
     )  # fmt: skip
@@ -79,7 +80,7 @@ def test_records_the_match_and_every_game(tmp_path, capsys) -> None:
     assert header["type"] == "match"
     assert header["seed"] == 3 and header["pairs"] == 2 and header["budget"] == {"sims": 1}
     assert header["engines"]["A"] == {
-        "ref": "first", "commit": commit_of("first"), "version": "fake 1.0"
+        "ref": "first", "commit": commit_of("first"), "engine": "fake-1", "version": "1.0.0"
     }  # fmt: skip
     assert set(header["runner"]) == {"commit", "dirty"}
     assert [(g["type"], g["pair"], g["x"], g["o"]) for g in games] == [
@@ -108,13 +109,21 @@ def test_an_engine_failure_aborts_and_keeps_finished_games(tmp_path, capsys) -> 
     assert code == 1
     assert [r["type"] for r in records] == ["match"]
     assert "engine B" in err and "crash" in err
-    assert records[0]["engines"]["B"]["version"] is None
 
 
 def test_more_pairs_than_openings_is_a_usage_error(tmp_path) -> None:
     try:
         main(
-            ["--engine-a", "x", "--engine-b", "y", "--pairs", "19713", "--out", str(tmp_path / "m")]
+            [
+                "--engine-a",
+                "x:e",
+                "--engine-b",
+                "y:e",
+                "--pairs",
+                "19713",
+                "--out",
+                str(tmp_path / "m"),
+            ]
         )
     except SystemExit as exit_:
         assert exit_.code == 2
@@ -125,7 +134,7 @@ def test_more_pairs_than_openings_is_a_usage_error(tmp_path) -> None:
 def test_an_engine_that_cannot_start_aborts_cleanly(tmp_path, capsys) -> None:
     code, _, _, err = run(tmp_path, capsys, a="vanished")
     assert code == 1
-    assert f"engine A (vanished at {commit_of('vanished')[:7]})" in err
+    assert f"engine A (vanished:fake-1 at {commit_of('vanished')[:7]})" in err
 
 
 def test_refs_are_installed_in_the_builds_folder_of_the_checkout(tmp_path, capsys, fake_builds):
@@ -138,13 +147,13 @@ def test_refs_are_installed_in_the_builds_folder_of_the_checkout(tmp_path, capsy
 
 def test_each_engine_is_shown_with_its_ref_and_commit(tmp_path, capsys) -> None:
     _, _, out, err = run(tmp_path, capsys, pairs=1)
-    label = f"first at {commit_of('first')[:7]}"
+    label = f"first:fake-1 at {commit_of('first')[:7]}"
     assert f"engine A: {label}\n" in err
-    assert f"A        fake 1.0  ({label})\n" in out
+    assert f"A        ox-zero 1.0.0  ({label})\n" in out
 
 
 def test_a_ref_that_names_no_commit_is_a_usage_error(tmp_path, capsys) -> None:
-    usage_error(["--engine-a", "first", "--engine-b", "bad-ref", "--pairs", "1",
+    usage_error(["--engine-a", "first:fake-1", "--engine-b", "bad-ref:fake-1", "--pairs", "1",
                  "--out", str(tmp_path / "m.jsonl")])  # fmt: skip
     assert "--engine-b: 'bad-ref' names no commit" in capsys.readouterr().err
     assert not (tmp_path / "m.jsonl").exists()
@@ -152,7 +161,7 @@ def test_a_ref_that_names_no_commit_is_a_usage_error(tmp_path, capsys) -> None:
 
 def test_outside_a_git_checkout_is_a_usage_error(tmp_path, capsys, monkeypatch) -> None:
     monkeypatch.setattr(runner, "repo_root", lambda path: None)
-    usage_error(["--engine-a", "first", "--engine-b", "first", "--pairs", "1",
+    usage_error(["--engine-a", "first:fake-1", "--engine-b", "first:fake-1", "--pairs", "1",
                  "--out", str(tmp_path / "m.jsonl")])  # fmt: skip
     assert "git checkout" in capsys.readouterr().err
 
@@ -161,7 +170,7 @@ def test_an_engine_that_cannot_be_built_aborts_before_the_record(tmp_path, capsy
     code, records, _, err = run(tmp_path, capsys, b="unbuildable")
     assert code == 1
     assert records == []
-    assert f"engine B (unbuildable at {commit_of('unbuildable')[:7]})" in err
+    assert f"engine B (unbuildable:fake-1 at {commit_of('unbuildable')[:7]})" in err
     assert "no solution" in err
 
 
@@ -179,7 +188,7 @@ def test_an_existing_record_is_never_overwritten(tmp_path) -> None:
     out = tmp_path / "m.jsonl"
     out.write_text("keep me")
     try:
-        main(["--engine-a", "x", "--engine-b", "y", "--pairs", "1", "--out", str(out)])
+        main(["--engine-a", "x:e", "--engine-b", "y:e", "--pairs", "1", "--out", str(out)])
     except SystemExit as exit_:
         assert exit_.code == 2
     else:
@@ -190,7 +199,7 @@ def test_an_existing_record_is_never_overwritten(tmp_path) -> None:
 def test_bad_seeds_and_record_paths_are_usage_errors(tmp_path) -> None:
     (tmp_path / "file").write_text("")
     for extra in [["--seed", "-5"], ["--out", str(tmp_path / "file" / "m.jsonl")]]:
-        argv = ["--engine-a", "x", "--engine-b", "y", "--pairs", "1", *extra]
+        argv = ["--engine-a", "first:fake-1", "--engine-b", "first:fake-1", "--pairs", "1", *extra]
         if "--out" not in extra:
             argv += ["--out", str(tmp_path / "m.jsonl")]
         try:
@@ -206,7 +215,7 @@ def test_a_record_that_cannot_be_written_aborts_with_1(tmp_path, capsys, monkeyp
         raise OSError("No space left on device")
 
     monkeypatch.setattr(runner, "_write", full_disk)
-    code = main(["--engine-a", "first", "--engine-b", "first", "--pairs", "1",
+    code = main(["--engine-a", "first:fake-1", "--engine-b", "first:fake-1", "--pairs", "1",
                  "--sims", "1", "--out", str(tmp_path / "m.jsonl")])  # fmt: skip
     assert code == 1
     assert "No space left" in capsys.readouterr().err
@@ -239,3 +248,50 @@ def test_time_and_sims_together_are_both_recorded(tmp_path, capsys) -> None:
 def test_without_a_budget_the_default_is_time(tmp_path, capsys) -> None:
     _, records, _, _ = run(tmp_path, capsys, pairs=1, budget=())
     assert records[0]["budget"] == {"time": 1000}
+
+
+# --- Engines in builds ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("spec", ["first", ":fake-1", "first:", "first:fake-1:x"])
+def test_a_contestant_must_be_ref_colon_engine(tmp_path, capsys, spec) -> None:
+    usage_error(["--engine-a", spec, "--engine-b", "first:fake-1", "--pairs", "1",
+                 "--out", str(tmp_path / "m.jsonl")])  # fmt: skip
+    assert "--engine-a" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
+        ("HEAD:mcts-1", ("HEAD", "mcts-1")),
+        ("HEAD~1:large-2", ("HEAD~1", "large-2")),
+        ("refs/tags/v1.0.0:mcts-1", ("refs/tags/v1.0.0", "mcts-1")),
+    ],
+)
+def test_the_ref_may_be_any_git_expression(spec, expected) -> None:
+    assert runner._contestant(spec) == expected
+
+
+def test_an_engine_the_build_lacks_aborts_before_the_record(tmp_path, capsys) -> None:
+    out = tmp_path / "m.jsonl"
+    code = main(["--engine-a", "first:large-9", "--engine-b", "first:fake-1", "--pairs", "1",
+                 "--sims", "1", "--out", str(out)])  # fmt: skip
+    err = capsys.readouterr().err
+    assert code == 1
+    assert not out.exists()
+    assert "large-9" in err and "fake-1" in err
+
+
+def test_a_build_from_before_info_aborts_before_the_record(tmp_path, capsys) -> None:
+    code, records, _, err = run(tmp_path, capsys, b="old")
+    assert code == 1
+    assert records == []
+    assert "engine B" in err and "no `info`" in err
+
+
+def test_a_build_of_another_major_version_is_warned_about_but_plays(tmp_path, capsys) -> None:
+    code, records, _, err = run(tmp_path, capsys, b="next", pairs=1)
+    assert code == 0
+    assert "warning: engine B is ox-zero 2.0.0" in err
+    assert "engine A is ox-zero" not in err
+    assert records[0]["engines"]["B"]["version"] == "2.0.0"

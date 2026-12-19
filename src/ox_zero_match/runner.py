@@ -9,12 +9,13 @@ import subprocess
 import sys
 import time
 from datetime import UTC, datetime
+from importlib.metadata import version
 from pathlib import Path
 from typing import TextIO
 
 from ox_zero.game import SCORE_FOR_X, to_row_col
 from ox_zero_match.builds import BuildError, RefError, install, repo_root, resolve, uncommitted_head
-from ox_zero_match.engines import Budget, Engine, EngineError, engine_version
+from ox_zero_match.engines import Budget, BuildInfo, Engine, EngineError, build_info
 from ox_zero_match.games import BOARD_SIZE, Game, play_match
 from ox_zero_match.openings import draw_openings
 from ox_zero_match.report import progress_line, summary_text
@@ -40,17 +41,23 @@ def main(argv: list[str] | None = None) -> int:
     out = args.out or Path("matches") / f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}.jsonl"
     if out.exists():
         parser.error(f"--out: {out} already exists")
-    refs = {"A": args.engine_a, "B": args.engine_b}
+    specs = {"A": args.engine_a, "B": args.engine_b}  # (ref, engine name) each
+    refs = {name: ref for name, (ref, _) in specs.items()}
+    engine_names = {name: engine_name for name, (_, engine_name) in specs.items()}
     repo, commits = _resolve_refs(parser, refs)
-    labels = {name: f"{refs[name]} at {commits[name][:7]}" for name in refs}
+    labels = {name: f"{refs[name]}:{engine_names[name]} at {commits[name][:7]}" for name in refs}
     for name, label in labels.items():
         print(f"engine {name}: {label}", file=sys.stderr)
     _warn_about_uncommitted_changes(repo, commits)
     try:
-        a, b = (_built_engine(repo, name, commits[name], budget, labels[name]) for name in "AB")
+        a, b = (
+            _built_engine(repo, name, commits[name], engine_names[name], budget, labels[name])
+            for name in "AB"
+        )
+        infos = {engine.name: _checked_info(engine) for engine in (a, b)}
         # The header comes before the record file exists, so the file can't dirty the tree.
-        header = _header(a, b, refs, commits, budget, seed, args.pairs)
-    except BuildError as error:
+        header = _header(a, b, refs, commits, infos, budget, seed, args.pairs)
+    except (BuildError, EngineError) as error:
         print(f"match aborted: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
@@ -62,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     except OSError as error:
         parser.error(f"--out: {error}")
 
-    versions = {name: engine["version"] for name, engine in header["engines"].items()}
+    versions = {name: f"ox-zero {info.version}" for name, info in infos.items()}
     scores: list[float] = []  # A's score in each finished game
     started = time.monotonic()
     with records:
@@ -118,16 +125,47 @@ def _warn_about_uncommitted_changes(repo: Path, commits: dict[str, str]) -> None
             )
 
 
-def _built_engine(repo: Path, name: str, commit: str, budget: Budget, label: str) -> Engine:
-    """The engine `name`, running its commit's build from the checkout's builds folder.
+def _built_engine(
+    repo: Path, name: str, commit: str, engine_name: str, budget: Budget, label: str
+) -> Engine:
+    """The contestant `name`, playing `engine_name` in its commit's build from the
+    checkout's builds folder.
 
-    Raises BuildError, naming the engine, if the commit can't be installed.
+    Raises BuildError, naming the contestant, if the commit can't be installed.
     """
     try:
         program = install(repo, commit, repo / "builds")
     except BuildError as error:
         raise BuildError(f"engine {name} ({label}) could not be built: {error}") from error
-    return Engine(name, (str(program),), budget, label)
+    return Engine(name, (str(program),), engine_name, budget, label)
+
+
+def _checked_info(engine: Engine) -> BuildInfo:
+    """The contestant's build info, once it is known to ship the contestant's engine.
+
+    Raises EngineError for a build without `info` or without the engine. A build of another
+    major version than the runner's gets a warning but plays: retiring an engine is a major
+    version, and old engines against new ones is what matches are for.
+    """
+    info = build_info(engine)
+    if engine.engine_name not in info.engines:
+        shipped = ", ".join(info.engines) or "none"
+        raise EngineError(
+            f"engine {engine.name} ({engine.label}) has no engine {engine.engine_name!r}; "
+            f"the build ships: {shipped}"
+        )
+    if _major(info.version) != _major(version("ox-zero")):
+        print(
+            f"warning: engine {engine.name} is ox-zero {info.version}, and this runner is "
+            f"ox-zero {version('ox-zero')}; a different major version may not answer as expected",
+            file=sys.stderr,
+        )
+    return info
+
+
+def _major(text: str) -> str:
+    """The major part of a version such as 1.4.0."""
+    return text.partition(".")[0]
 
 
 def _score_for_a(game: Game) -> float:
@@ -141,18 +179,14 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m ox_zero_match", description="Play two engine builds against each other."
     )
-    parser.add_argument(
-        "--engine-a",
-        required=True,
-        metavar="REF",
-        help="engine A's git ref, such as HEAD or v0.3.0",
-    )
-    parser.add_argument(
-        "--engine-b",
-        required=True,
-        metavar="REF",
-        help="engine B's git ref, such as HEAD or v0.3.0",
-    )
+    for name in "ab":
+        parser.add_argument(
+            f"--engine-{name}",
+            required=True,
+            type=_contestant,
+            metavar="REF:ENGINE",
+            help=f"engine {name.upper()}: a git ref and an engine of its build, e.g. HEAD:mcts-1",
+        )
     parser.add_argument("--pairs", required=True, type=_positive, help="openings to play twice")
     parser.add_argument(
         "--time",
@@ -164,6 +198,17 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=_non_negative, help="match seed (default random)")
     parser.add_argument("--out", type=Path, help="record file (default matches/<time>.jsonl)")
     return parser
+
+
+def _contestant(text: str) -> tuple[str, str]:
+    """An argparse type for contestants: a git ref and an engine name, `REF:ENGINE`.
+
+    Git refs can't contain a colon, so the first one separates the two.
+    """
+    ref, colon, engine = text.partition(":")
+    if not (ref and colon and engine) or ":" in engine:
+        raise argparse.ArgumentTypeError(f"expected REF:ENGINE, such as HEAD:mcts-1, got {text!r}")
+    return ref, engine
 
 
 def _non_negative(text: str) -> int:
@@ -187,14 +232,15 @@ def _header(
     b: Engine,
     refs: dict[str, str],
     commits: dict[str, str],
+    infos: dict[str, BuildInfo],
     budget: Budget,
     seed: int,
     pairs: int,
 ) -> dict:
     """The match record's first line: everything needed to reproduce and identify the match.
 
-    refs and commits map each engine's name to the ref it was given as and the commit that
-    ref named."""
+    refs, commits and infos map each contestant's name to the ref it was given as, the
+    commit that ref named and what that build's `info` answered."""
     return {
         "type": "match",
         "started": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -202,7 +248,8 @@ def _header(
             engine.name: {
                 "ref": refs[engine.name],
                 "commit": commits[engine.name],
-                "version": engine_version(engine),
+                "engine": engine.engine_name,
+                "version": infos[engine.name].version,
             }
             for engine in (a, b)
         },

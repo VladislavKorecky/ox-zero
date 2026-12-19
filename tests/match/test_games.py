@@ -8,8 +8,8 @@ from ox_zero.game import Position, Result, legal_moves
 from ox_zero_match.engines import Budget, Engine, EngineError
 from ox_zero_match.games import play_game, play_match
 
-A = Engine("A", ("engine-a",), Budget(sims=1), "a")
-B = Engine("B", ("engine-b",), Budget(sims=1), "b")
+A = Engine("A", ("engine-a",), "mcts-1", Budget(sims=1), "a")
+B = Engine("B", ("engine-b",), "mcts-1", Budget(sims=1), "b")
 
 
 def scripted(scripts: dict[str, list[int]], seeds: dict[str, list[int]]) -> Callable:
