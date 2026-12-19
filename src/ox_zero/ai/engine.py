@@ -15,6 +15,11 @@ from typing import Protocol
 from oxox import Position
 
 
+class UnsupportedBoardError(Exception):
+    """An engine asked to search a board size it can't play, such as a network trained for
+    another size."""
+
+
 @dataclass(frozen=True)
 class Snapshot:
     """A search's current answer. Moves are flat indices.
@@ -52,6 +57,7 @@ class Engine(Protocol):
         """Begin searching a position whose game is still ongoing.
 
         A finished game has nothing to search: the caller answers it without an engine, and
-        start raises ValueError if given one.
+        start raises ValueError if given one. An engine that can't play the board's size
+        raises UnsupportedBoardError.
         """
         ...
