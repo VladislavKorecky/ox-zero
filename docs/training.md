@@ -9,7 +9,7 @@ How networks learn OXOX: they play themselves, every searched position becomes a
 | Setting | Default | What it does |
 |---|---|---|
 | `simulations` | 200 | Search budget per move. |
-| `sampled_plies` | 8 | For the first plies of a game, counted from the empty board, the move is drawn in proportion to the root's visits, so games open differently. Later moves are the most visited one, so the result is an honest label for the positions before it. |
+| `sampled_plies` | 4 | For the first plies of a game, counted from the empty board, the move is drawn in proportion to the root's visits, so games open differently. Later moves are the most visited one, so the result is an honest label for the positions before it. With ~140 legal moves per ply, 4 sampled plies already give hundreds of millions of openings, while more would add random moves where early games are already tactical. |
 | `noise_total` | 10 | Root noise's Dirichlet `α` is this divided by the number of legal moves (≈0.07 on the empty 12×12 board), as AlphaZero scales it. |
 | `noise_epsilon` | 0.25 | Root noise's share of the priors, on every move, so the search also tries moves the network dismisses. |
 
@@ -58,11 +58,11 @@ uv run python -m ox_zero_train resume runs/NAME [--generations N]
 |---|---|---|
 | `seed` | drawn | Every random choice of the run. |
 | `n`, `blocks`, `channels`, `value_hidden` | 12, 4, 32, 64 | The network's shape (see [AlphaZero](engines/alphazero.md#network)). |
-| `simulations`, `sampled_plies`, `noise_total`, `noise_epsilon` | 200, 8, 10, 0.25 | [Self-play](#self-play). |
+| `simulations`, `sampled_plies`, `noise_total`, `noise_epsilon` | 200, 4, 10, 0.25 | [Self-play](#self-play). |
 | `games` | 500 | Self-play games per generation. |
 | `window` | 10 | Generations whose datapoints training draws from. |
 | `batch`, `learning_rate`, `weight_decay` | 256, 0.001, 0.0001 | AdamW training. The learning rate is constant. |
-| `reuse` | 4 | How often each new datapoint is drawn on average. |
+| `reuse` | 16 | How often each new datapoint is drawn on average over its life in the window, whatever the window's size: steps per generation × batch ÷ new datapoints. Training stays a small share of a generation's time (under a tenth for a 4×32 network). |
 | `workers` | 4 | Self-play processes. |
 | `device` | `cpu` | Where the network trains: `cpu`, or `mps` for the Apple GPU. Self-play always runs on the CPU. |
 | `eval_pairs`, `eval_simulations` | 50, 100 | [Evaluation](#evaluation): opening pairs per generation, and simulations per move. The board must have at least `eval_pairs` distinct openings. |

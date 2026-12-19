@@ -10,10 +10,10 @@ from ox_zero_train.config import ConfigError, RunConfig, load_config, read_overr
 def test_defaults_are_the_decided_ones() -> None:
     config = RunConfig(seed=1)
     assert (config.n, config.blocks, config.channels) == (12, 4, 32)
-    assert (config.simulations, config.sampled_plies) == (200, 8)
+    assert (config.simulations, config.sampled_plies) == (200, 4)
     assert (config.noise_total, config.noise_epsilon) == (10.0, 0.25)
     assert (config.games, config.window, config.batch) == (500, 10, 256)
-    assert (config.learning_rate, config.weight_decay, config.reuse) == (1e-3, 1e-4, 4.0)
+    assert (config.learning_rate, config.weight_decay, config.reuse) == (1e-3, 1e-4, 16.0)
     assert (config.workers, config.device) == (4, "cpu")
 
 
