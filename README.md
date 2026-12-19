@@ -35,4 +35,4 @@ X wins at once with 5,8, completing `X O X`. `--format json` gives the same answ
 - [Match runner](docs/match-runner.md): playing engines from two commits against each other: openings, statistics and match records.
 - [Development](docs/development.md): setting up the repository, running tests and lint, CI and releases.
 
-The rules of OXOX, and how positions, coordinates and scores are modelled, are in [oxox-lib's docs](https://github.com/VladislavKorecky/oxox-lib#docs).
+The [rules of OXOX](https://github.com/VladislavKorecky/oxox-lib/blob/main/docs/game-rules.md) and its [game model](https://github.com/VladislavKorecky/oxox-lib/blob/main/docs/game-model.md) (coordinates, win detection, scoring) are in oxox-lib.
