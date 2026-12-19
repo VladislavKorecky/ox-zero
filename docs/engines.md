@@ -17,6 +17,7 @@ A build ships several engines, listed in its registry, `ENGINES` in `src/ox_zero
 **The same engine, position, seed and simulation count always give the same answer**, on the same hardware (see [reproducibility](architecture.md#reproducibility)). So:
 
 - A change that keeps every engine's play, such as a refactor, a CLI fix or a speedup that runs the same simulations faster, keeps every name.
+- The rules come from oxox-lib, pinned to one exact version, because they are part of how every engine plays. Upgrading it is an ox-zero change like any other: if a fingerprint fails, the engines whose play changed get new names.
 - A change that alters an engine's play makes a new engine with the next generation (`large-1` → `large-2`). The old one stays in the registry until it is retired, so the two can be played against each other.
 - A search improvement that helps only some engines becomes a setting that only their entries turn on, so the others keep their play and their names.
 

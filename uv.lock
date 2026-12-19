@@ -35,7 +35,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "oxox-lib", specifier = ">=1.0.0,<2" }]
+requires-dist = [{ name = "oxox-lib", specifier = "==1.0.0" }]
 
 [package.metadata.requires-dev]
 dev = [
