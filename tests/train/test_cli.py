@@ -17,6 +17,8 @@ games = 2
 window = 2
 batch = 8
 workers = 1
+eval_pairs = 3
+eval_simulations = 4
 """
 
 

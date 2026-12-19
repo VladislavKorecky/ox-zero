@@ -3,13 +3,15 @@
 A run directory holds:
 
 - config.toml: every setting, written when the run starts and never changed.
-- log.jsonl: one line per finished generation, with its losses and sizes, gathered from the
-  generations' own entries (generations/k/log.json) after each generation.
+- log.jsonl: one line per finished generation, with its losses, sizes and evaluation, gathered
+  from the generations' own entries (generations/k/log.json) after each generation.
+- ratings.json: the latest Elo of every generation, fitted from all evaluation games.
 - generations/0000/: the untrained network the run starts from.
 - generations/k/ for k ≥ 1: the games network k−1 played (datapoints.npz), and network k
   (network.safetensors), trained on the datapoints of the last `window` generations, with
-  AdamW's state after training (optimizer.pt), so a resumed run continues exactly, and the
-  generation's log entry (log.json).
+  AdamW's state after training (optimizer.pt), so a resumed run continues exactly, network k's
+  evaluation games against earlier generations (evaluation.jsonl), and the generation's log
+  entry (log.json).
 
 A generation is built in generations/k.partial and renamed when complete, so an interrupted
 run loses only the generation it was building. A run directory itself is built as NAME.starting
@@ -24,10 +26,13 @@ import time
 from pathlib import Path
 
 import torch
+from oxox import Result
 
 from ox_zero.ai.alphazero.network import PolicyValueNet, load_weights, save_weights
 from ox_zero_train.config import RunConfig, load_config, write_config
 from ox_zero_train.data import concatenate, load_datapoints
+from ox_zero_train.evaluation import EvaluationGame, evaluate, opponents
+from ox_zero_train.rating import Outcome, Rating, fit
 from ox_zero_train.selfplay import self_play
 from ox_zero_train.train import steps_for, train
 
@@ -83,7 +88,7 @@ def _write_generation_zero(directory: Path, config: RunConfig) -> None:
 
 def _build_generation(directory: Path, config: RunConfig, k: int) -> None:
     """Play generation k's games with network k−1, train network k and write both."""
-    play_seed, train_seed = _seeds(config.seed, k)
+    play_seed, train_seed, evaluation_seed = _seeds(config.seed, k)
     previous = _path(directory, k - 1)
     partial = directory / "generations" / f"{k:04d}.partial"
     partial.mkdir()
@@ -124,6 +129,19 @@ def _build_generation(directory: Path, config: RunConfig, k: int) -> None:
     torch.save(_on_cpu(optimizer.state_dict()), partial / "optimizer.pt")
     trained = time.monotonic()
 
+    games = evaluate(
+        partial / "network.safetensors",
+        {j: _path(directory, j) / "network.safetensors" for j in opponents(k)},
+        config.shape,
+        config.eval_pairs,
+        config.eval_simulations,
+        evaluation_seed,
+        config.workers,
+    )
+    _write_games(games, partial / "evaluation.jsonl")
+    rating = _fit(directory, k - 1, _outcomes(k, games))[k]
+    evaluated = time.monotonic()
+
     entry = {
         "generation": k,
         "datapoints": len(new.values),
@@ -131,8 +149,14 @@ def _build_generation(directory: Path, config: RunConfig, k: int) -> None:
         "steps": steps,
         "policy_loss": result.policy,
         "value_loss": result.value,
+        "evaluation": {
+            "opponents": {str(j): _tally(played_games) for j, played_games in games.items()},
+            "elo": rating.elo,
+            "elo_interval": [rating.low, rating.high],
+        },
         "self_play_seconds": round(played - began, 1),
         "train_seconds": round(trained - played, 1),
+        "evaluate_seconds": round(evaluated - trained, 1),
     }
     (partial / "log.json").write_text(json.dumps(entry) + "\n")
     partial.rename(_path(directory, k))
@@ -140,20 +164,69 @@ def _build_generation(directory: Path, config: RunConfig, k: int) -> None:
 
 
 def _write_log(directory: Path) -> None:
-    """Gather every finished generation's log entry into log.jsonl, replacing it whole."""
-    entries = [
-        (_path(directory, k) / "log.json").read_text()
-        for k in range(1, _last_generation(directory) + 1)
+    """Gather every finished generation's log entry into log.jsonl and refit ratings.json from
+    all their evaluation games, replacing both whole."""
+    last = _last_generation(directory)
+    entries = [(_path(directory, k) / "log.json").read_text() for k in range(1, last + 1)]
+    _replace(directory / "log.jsonl", "".join(entries))
+    if last >= 1:
+        ratings = _fit(directory, last, [])
+        text = {str(k): vars(ratings[k]) for k in sorted(ratings)}
+        _replace(directory / "ratings.json", json.dumps(text, indent=2) + "\n")
+
+
+def _replace(path: Path, text: str) -> None:
+    """Write a file through a temporary one, so a reader never sees half of it."""
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(text)
+    temporary.replace(path)
+
+
+def _write_games(games: dict[int, list[EvaluationGame]], path: Path) -> None:
+    """Write evaluation games, one JSON line each, opponent by opponent."""
+    lines = [
+        json.dumps(
+            {
+                "opponent": j,
+                "new_is_x": game.new_is_x,
+                "moves": list(game.moves),
+                "result": game.result.value,
+            }
+        )
+        for j, played in games.items()
+        for game in played
     ]
-    temporary = directory / "log.jsonl.tmp"
-    temporary.write_text("".join(entries))
-    temporary.replace(directory / "log.jsonl")
+    path.write_text("".join(line + "\n" for line in lines))
 
 
-def _seeds(seed: int, k: int) -> tuple[int, int]:
-    """Generation k's self-play and training seeds, drawn from the run's seed alone."""
+def _outcomes(k: int, games: dict[int, list[EvaluationGame]]) -> list[Outcome]:
+    """Generation k's evaluation games as rating outcomes."""
+    return [Outcome(k, j, game.score) for j, played in games.items() for game in played]
+
+
+def _fit(directory: Path, last: int, extra: list[Outcome]) -> dict[int, Rating]:
+    """Ratings from the evaluation games of finished generations 1 … last, plus `extra`."""
+    outcomes = list(extra)
+    for k in range(1, last + 1):
+        for line in (_path(directory, k) / "evaluation.jsonl").read_text().splitlines():
+            game = json.loads(line)
+            result = Result(game["result"])
+            score = EvaluationGame((), result, game["new_is_x"]).score
+            outcomes.append(Outcome(k, game["opponent"], score))
+    return fit(outcomes)
+
+
+def _tally(games: list[EvaluationGame]) -> dict[str, int]:
+    """The new network's wins, draws and losses."""
+    scores = [game.score for game in games]
+    return {"wins": scores.count(1.0), "draws": scores.count(0.5), "losses": scores.count(0.0)}
+
+
+def _seeds(seed: int, k: int) -> tuple[int, int, int]:
+    """Generation k's self-play, training and evaluation seeds, drawn from the run's seed
+    alone."""
     rng = random.Random(f"{seed}:{k}")
-    return rng.getrandbits(63), rng.getrandbits(63)
+    return rng.getrandbits(63), rng.getrandbits(63), rng.getrandbits(63)
 
 
 def _window(k: int, config: RunConfig) -> range:

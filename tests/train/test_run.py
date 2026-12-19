@@ -23,6 +23,8 @@ TINY = {
     "window": 2,
     "batch": 8,
     "workers": 1,
+    "eval_pairs": 3,
+    "eval_simulations": 4,
 }
 
 
@@ -79,6 +81,7 @@ def test_resume_matches_an_uninterrupted_run(tmp_path) -> None:
             if (generation(whole, k) / name).exists():
                 a = (generation(whole, k) / name).read_bytes()
                 assert a == (generation(split, k) / name).read_bytes(), (k, name)
+    assert (whole / "ratings.json").read_text() == (split / "ratings.json").read_text()
     strip = [{key: v for key, v in e.items() if not key.endswith("seconds")} for e in log(whole)]
     assert strip == [
         {key: v for key, v in e.items() if not key.endswith("seconds")} for e in log(split)
@@ -133,3 +136,33 @@ def test_an_interrupted_start_leaves_no_run_directory(tmp_path, monkeypatch) -> 
     start(run, RunConfig(seed=4, **TINY), generations=0)  # starting again works
     assert (generation(run, 0) / "network.safetensors").exists()
     assert [p.name for p in tmp_path.iterdir()] == ["run"]
+
+
+def test_each_generation_is_evaluated_against_its_predecessors(tmp_path) -> None:
+    from ox_zero_train.evaluation import opponents, split_pairs
+
+    run = tmp_path / "run"
+    start(run, RunConfig(seed=6, **TINY), generations=3)
+    for entry in log(run):
+        k = entry["generation"]
+        expected = opponents(k)
+        shares = split_pairs(3, len(expected))
+        results = entry["evaluation"]["opponents"]
+        assert [int(j) for j in results] == expected
+        for j, share in zip(expected, shares, strict=True):
+            r = results[str(j)]
+            assert r["wins"] + r["draws"] + r["losses"] == 2 * share
+        low, high = entry["evaluation"]["elo_interval"]
+        assert low <= entry["evaluation"]["elo"] <= high
+        lines = (generation(run, k) / "evaluation.jsonl").read_text().splitlines()
+        assert len(lines) == 2 * 3
+
+
+def test_ratings_cover_every_generation_with_zero_at_generation_zero(tmp_path) -> None:
+    run = tmp_path / "run"
+    start(run, RunConfig(seed=6, **TINY), generations=2)
+    ratings = json.loads((run / "ratings.json").read_text())
+    assert list(ratings) == ["0", "1", "2"]
+    assert ratings["0"] == {"elo": 0.0, "low": 0.0, "high": 0.0}
+    # The latest generation's rating is the one its own log entry recorded.
+    assert ratings["2"]["elo"] == pytest.approx(log(run)[-1]["evaluation"]["elo"])
