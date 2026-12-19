@@ -1,6 +1,6 @@
 # Training
 
-How networks learn OXOX: they play themselves, and every searched position becomes a training datapoint. Training lives in `src/ox_zero_train/`, a sibling of the engine that isn't shipped. It uses the rules and the [AlphaZero](engines/alphazero.md) internals directly, because the CLI doesn't expose them.
+How networks learn OXOX: they play themselves, every searched position becomes a training datapoint, and the network trains on the latest datapoints, generation after generation. Training lives in `src/ox_zero_train/`, a sibling of the engine that isn't shipped. It uses the rules and the [AlphaZero](engines/alphazero.md) internals directly, because the CLI doesn't expose them.
 
 ## Self-play
 
@@ -24,3 +24,41 @@ A datapoint is one searched position:
 - **Value:** the game's result from that mover's perspective: +1, −1 or 0.
 
 A file is compressed numpy (`.npz`) with three arrays: `boards` (int8), `policies` (float32) and `values` (int8), one row per datapoint, games in order. Boards are stored raw and encoded into network input only when training reads them, so the data outlives encoding changes. The board's 8 symmetries aren't stored: training applies one at random to each datapoint it draws.
+
+## Training
+
+Each generation's training draws batches from the datapoints of the last `window` generations, uniformly and with replacement, and shows each datapoint in one of the 8 board symmetries at random, applied to its board and its policy together. The loss is policy cross-entropy against the visit distribution plus value mean squared error against the result, minimised with AdamW, whose weight decay regularises. It takes enough steps for each new datapoint to be drawn `reuse` times on average: `⌈new datapoints · reuse / batch⌉`.
+
+## Runs
+
+A run is a loop of generations. Generation 0 is the untrained network. Each later generation `k` plays `games` self-play games with network `k−1`, then trains a copy of it into network `k`, which always replaces it: no match decides.
+
+```
+uv run python -m ox_zero_train start runs/NAME [--config FILE] [--generations N]
+uv run python -m ox_zero_train resume runs/NAME [--generations N]
+```
+
+- **`start`** creates the run directory, which must not exist yet. It builds the directory's settings and generation 0 as `NAME.starting` and renames it when complete, so an interrupted start leaves no half-made run. Its settings are the defaults below, overridden by any subset that `--config` gives in a TOML file. The full settings are written to the run's `config.toml` and never change, so a run can be reproduced from it. Without a `seed`, `start` draws one.
+- **`resume`** continues from the last finished generation, with the run's own settings.
+- **Stopping:** both run until `N` generations are trained, or until interrupted (Ctrl-C, exit code 130). A generation is built in `generations/k.partial` and renamed when complete, so an interruption loses only the unfinished one, and `resume` builds it again.
+- **Resuming is exact:** each generation also saves AdamW's state, and every seed is drawn from the run's seed and the generation number, so a resumed run writes the same networks and datapoints as one that never stopped.
+- Exit codes: 0 when done, 1 for settings or a directory that can't be used, 2 for a usage error, 130 when interrupted.
+
+| Setting | Default | What it sets |
+|---|---|---|
+| `seed` | drawn | Every random choice of the run. |
+| `n`, `blocks`, `channels`, `value_hidden` | 12, 4, 32, 64 | The network's shape (see [AlphaZero](engines/alphazero.md#network)). |
+| `simulations`, `sampled_plies`, `noise_total`, `noise_epsilon` | 200, 8, 10, 0.25 | [Self-play](#self-play). |
+| `games` | 500 | Self-play games per generation. |
+| `window` | 10 | Generations whose datapoints training draws from. |
+| `batch`, `learning_rate`, `weight_decay` | 256, 0.001, 0.0001 | AdamW training. The learning rate is constant. |
+| `reuse` | 4 | How often each new datapoint is drawn on average. |
+| `workers` | 4 | Self-play processes. |
+| `device` | `cpu` | Where the network trains: `cpu`, or `mps` for the Apple GPU. Self-play always runs on the CPU. |
+
+A run directory (`runs/` is ignored by git):
+
+- `config.toml`: every setting.
+- `log.jsonl`: one line per generation, gathered from the generations' own `log.json` after each one, so it never misses a generation: its number, new datapoints, datapoints in the window, training steps, mean policy and value losses, and the seconds self-play and training took.
+- `generations/0000/network.safetensors`: the untrained network.
+- `generations/k/`: `datapoints.npz` (the games network `k−1` played), `network.safetensors` (network `k`), `optimizer.pt` (AdamW's state after training) and `log.json` (the generation's log line).

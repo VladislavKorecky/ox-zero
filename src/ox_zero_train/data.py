@@ -6,6 +6,7 @@ encoded into network input only when training reads them, so stored data outlive
 changes.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -35,3 +36,12 @@ def load_datapoints(path: Path) -> Datapoints:
     """Read datapoints written by save_datapoints."""
     with np.load(path) as data:
         return Datapoints(data["boards"], data["policies"], data["values"])
+
+
+def concatenate(parts: Sequence[Datapoints]) -> Datapoints:
+    """All datapoints of several batches, in order."""
+    return Datapoints(
+        boards=np.concatenate([p.boards for p in parts]),
+        policies=np.concatenate([p.policies for p in parts]),
+        values=np.concatenate([p.values for p in parts]),
+    )
