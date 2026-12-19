@@ -99,3 +99,9 @@ def test_evaluator_matches_the_network_on_the_movers_view() -> None:
     expected = torch.softmax(logits[0, list(legal)], dim=0)
     assert [priors[m] for m in legal] == pytest.approx(expected.tolist())
     assert value == pytest.approx(expected_value.item())
+
+
+def test_evaluator_leaves_the_networks_mode_alone() -> None:
+    network = PolicyValueNet(SHAPE).train()
+    evaluator(network)
+    assert network.training

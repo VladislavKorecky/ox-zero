@@ -113,8 +113,11 @@ def evaluator(
     network: PolicyValueNet,
 ) -> Callable[[Position], tuple[Mapping[int, float], float]]:
     """The network as the search's evaluator: for an ongoing position, priors over its legal
-    moves (a softmax over their logits) and its value for the side to move."""
-    network.eval()
+    moves (a softmax over their logits) and its value for the side to move.
+
+    The network must be in evaluation mode, so batch norm uses its running statistics. The
+    evaluator leaves the mode alone, so a network being trained keeps its own.
+    """
     n = network.shape.n
 
     def evaluate(position: Position) -> tuple[Mapping[int, float], float]:
