@@ -27,7 +27,7 @@ A file is compressed numpy (`.npz`) with three arrays: `boards` (int8), `policie
 
 ## Training
 
-Each generation's training draws batches from the datapoints of the last `window` generations, uniformly and with replacement, and shows each datapoint in one of the 8 board symmetries at random, applied to its board and its policy together. The loss is policy cross-entropy against the visit distribution plus value mean squared error against the result, minimised with AdamW, whose weight decay regularises. It takes enough steps for each new datapoint to be drawn `reuse` times on average: `⌈new datapoints · reuse / batch⌉`.
+Each generation's training draws batches from the datapoints of the last `window` generations, uniformly and with replacement, and shows each datapoint in one of the 8 board symmetries at random, applied to its board and its policy together. The loss is policy cross-entropy against the visit distribution plus value mean squared error against the result, minimised with AdamW, whose weight decay regularises. The learning rate follows the run's schedule: it is set for each generation after AdamW's saved state is loaded, since that state carries the rate the previous generation used. It takes enough steps for each new datapoint to be drawn `reuse` times on average: `⌈new datapoints · reuse / batch⌉`.
 
 ## Evaluation
 
@@ -61,7 +61,8 @@ uv run python -m ox_zero_train resume runs/NAME [--generations N]
 | `simulations`, `sampled_plies`, `noise_total`, `noise_epsilon` | 200, 4, 10, 0.25 | [Self-play](#self-play). |
 | `games` | 500 | Self-play games per generation. |
 | `window` | 10 | Generations whose datapoints training draws from. |
-| `batch`, `learning_rate`, `weight_decay` | 256, 0.001, 0.0001 | AdamW training. The learning rate is constant. |
+| `batch`, `learning_rate`, `weight_decay` | 256, 0.001, 0.0001 | AdamW training. |
+| `learning_rate_drops` | `[]` | Generations from which the learning rate is divided by 10, each drop compounding: `[70, 90]` trains generations 1–69 at `learning_rate`, 70–89 at a tenth of it and 90 on at a hundredth. Without drops the rate is constant. A late drop lets the network settle once the run has levelled off. |
 | `reuse` | 16 | How often each new datapoint is drawn on average over its life in the window, whatever the window's size: steps per generation × batch ÷ new datapoints. Training stays a small share of a generation's time (under a tenth for a 4×32 network). |
 | `workers` | 4 | Self-play processes. |
 | `device` | `cpu` | Where the network trains: `cpu`, or `mps` for the Apple GPU. Self-play always runs on the CPU. |
@@ -70,7 +71,7 @@ uv run python -m ox_zero_train resume runs/NAME [--generations N]
 A run directory (`runs/` is ignored by git):
 
 - `config.toml`: every setting.
-- `log.jsonl`: one line per generation, gathered from the generations' own `log.json` after each one, so it never misses a generation: its number, new datapoints, datapoints in the window, training steps, mean policy and value losses, its evaluation (wins, draws and losses against each opponent, and its rating with its interval at that point), and the seconds self-play, training and evaluation took.
+- `log.jsonl`: one line per generation, gathered from the generations' own `log.json` after each one, so it never misses a generation: its number, new datapoints, datapoints in the window, training steps, the learning rate, how its self-play games ended (X's wins, O's wins, draws and the mean plies per game), mean policy and value losses, its evaluation (wins, draws and losses against each opponent, and its rating with its interval at that point), and the seconds self-play, training and evaluation took.
 - `ratings.json`: every generation's latest rating, refitted after each generation.
 - `generations/0000/network.safetensors`: the untrained network.
 - `generations/k/`: `datapoints.npz` (the games network `k−1` played), `network.safetensors` (network `k`), `optimizer.pt` (AdamW's state after training), `evaluation.jsonl` (network `k`'s evaluation games: opponent, colour, moves and result, one per line) and `log.json` (the generation's log line).

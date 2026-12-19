@@ -120,6 +120,29 @@ def to_datapoints(start: Position, game: Game) -> Datapoints:
     )
 
 
+@dataclass(frozen=True)
+class SelfPlayStats:
+    """How a batch of self-play games from the empty board ended, and their mean length."""
+
+    x_wins: int
+    o_wins: int
+    draws: int
+    mean_plies: float
+
+
+def self_play_stats(datapoints: Datapoints) -> SelfPlayStats:
+    """Summarise games played from the empty board, read from their datapoints: each game
+    starts at an empty board, where X is to move, so that row's value is the result for X."""
+    starts = np.flatnonzero(~datapoints.boards.any(axis=1))
+    for_x = datapoints.values[starts]
+    return SelfPlayStats(
+        x_wins=int((for_x == 1).sum()),
+        o_wins=int((for_x == -1).sum()),
+        draws=int((for_x == 0).sum()),
+        mean_plies=len(datapoints.values) / len(starts),
+    )
+
+
 def self_play(
     weights: Path,
     shape: NetworkShape,
