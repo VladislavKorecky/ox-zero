@@ -32,10 +32,12 @@ def test_downloads_once_then_uses_the_cache(tmp_path) -> None:
 
 
 def test_the_url_names_the_release_and_file_by_the_hash() -> None:
+    # GitHub refuses a tag of 64 hex characters, so the release's tag prefixes the hash with
+    # its algorithm; the file keeps the bare hash as its name.
     url = WEIGHTS_URL.format(digest=DIGEST)
     assert url == (
         "https://github.com/VladislavKorecky/ox-zero-weights/releases/download/"
-        f"{DIGEST}/{DIGEST}.safetensors"
+        f"sha256-{DIGEST}/{DIGEST}.safetensors"
     )
 
 
