@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from ox_zero.ai import ENGINES
+from ox_zero.ai.engine import Engine, UnsupportedBoardError
 
 FINGERPRINTS = Path(__file__).parents[1] / "fingerprints"
 
@@ -44,3 +45,26 @@ def test_the_engine_answers_as_its_fingerprint(name: str) -> None:
 def test_engine_names_are_lowercase_letters_digits_and_hyphens(name: str) -> None:
     # The match runner splits REF:ENGINE at the last colon, so a name must have none.
     assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name)
+
+
+class _TwelveOnly(Engine):
+    """An engine that, like a network engine, plays only 12×12 boards."""
+
+    def start(self, position, seed):
+        if position.n != 12:
+            raise UnsupportedBoardError("12×12 only")
+        return ENGINES["mcts-1"].start(position, seed)
+
+
+def test_a_board_the_engine_refuses_is_recorded_as_its_refusal() -> None:
+    # docs/engines/README.md#fingerprints: a case on a board the engine doesn't play records
+    # the refusal in place of an answer, so the fingerprint also pins which boards it refuses.
+    answer = _writer().answer
+    assert answer(_TwelveOnly(), "XO_/___/___", [], 3, 300) == {
+        "position": "XO_/___/___",
+        "moves": [],
+        "seed": 3,
+        "sims": 300,
+        "error": "unsupported_board",
+    }
+    assert "error" not in answer(_TwelveOnly(), None, ["5,5", "5,6"], 1, 10)
