@@ -4,13 +4,14 @@ What a named engine is, what its name promises, and how names come and go. How a
 
 ## Names
 
-An engine is a player: an implementation with fixed settings, and once networks exist, fixed weights. It has a name and a generation, such as `mcts-1` or `large-2`, made of lowercase letters, digits and hyphens. The names are practical labels for telling engines apart at a glance, and they say nothing about strength: a small engine for older hardware can come after a large one, and both stay in play.
+An engine is a player: an implementation with fixed settings, and once networks exist, fixed weights. It has a name and a generation, such as `mcts-1` or `large-2`, made of lowercase letters, digits and hyphens. The one exception is `origin`, the first network engine: its name is reserved for it alone, so a change to its play makes an engine with another name, never `origin-2`. The names are practical labels for telling engines apart at a glance, and they say nothing about strength: a small engine for older hardware can come after a large one, and both stay in play.
 
 A build ships several engines, listed in its registry, `ENGINES` in `src/ox_zero/ai/registry.py`, and reported by [`info`](../cli.md#info).
 
 | Engine | What it is |
 |---|---|
 | `mcts-1` | Pure Monte Carlo tree search with random rollouts and `c = √2` (see [pure MCTS](mcts.md)). |
+| `origin` | The first network engine: [AlphaZero](alphazero.md)'s search with a 4-block, 32-channel network for 12×12 boards, generation 110 of the training run of the same name (see [training](../training.md)). |
 
 ## Weights
 
@@ -20,7 +21,7 @@ A network engine plays only the board size its network was trained for. Any othe
 
 ## How engines play
 
-- [AlphaZero](alphazero.md): the network engines' search, network and position encoding.
+- [AlphaZero](alphazero.md): the network engines' search, network and position encoding, which `origin` uses.
 - [Pure MCTS](mcts.md): `mcts-1`, the baseline.
 
 ## A name pins play
@@ -34,7 +35,7 @@ A network engine plays only the board size its network was trained for. Any othe
 
 ## Fingerprints
 
-Each engine has a fingerprint, `tests/fingerprints/<name>.json`: its answers to fixed positions, seeds and simulation counts, covering the opening, forced wins and small boards. A test replays every fingerprint and requires the same best move, evaluation, line of play and visit counts, so CI tells whether a change altered any engine's play.
+Each engine has a fingerprint, `tests/fingerprints/<name>.json`: its answers to fixed positions, seeds and simulation counts, covering the opening, forced wins and small boards. A case on a board size the engine doesn't play, such as a small board for a network engine, records its `unsupported_board` refusal instead, so the fingerprint also pins which boards it refuses. A test replays every fingerprint and requires the same best move, evaluation, line of play and visit counts, so CI tells whether a change altered any engine's play.
 
 A fingerprint is written once, when its engine is named:
 
