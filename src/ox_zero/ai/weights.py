@@ -1,7 +1,8 @@
 """Network weights, named by their SHA-256 hash and fetched on first use (#49).
 
-Each weights file is a release asset of the ox-zero-weights repository, the release's tag and
-the file's name both being its hash. The program downloads a file the first time an engine needs
+Each weights file is a release asset of the ox-zero-weights repository, named by its hash, in
+a release tagged `sha256-<hash>` (GitHub refuses a tag of 64 hex characters, which would look
+like a commit hash). The program downloads a file the first time an engine needs
 it into a cache shared by every build, checks its hash and reuses it after that. The hash is the
 identity, so hosting can move without changing any engine.
 """
@@ -17,7 +18,7 @@ from pathlib import Path
 
 WEIGHTS_URL = (
     "https://github.com/VladislavKorecky/ox-zero-weights/releases/download/"
-    "{digest}/{digest}.safetensors"
+    "sha256-{digest}/{digest}.safetensors"
 )
 # Seconds to wait on the server before a download fails.
 TIMEOUT = 60
