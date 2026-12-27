@@ -41,8 +41,14 @@ A training run answers no question by itself. Its entry records what happened, a
 - **Purpose:** why it was started.
 - **Setup:** the commit and commands. The settings are in its `config.toml`.
 - **What happened:** results, and any interruptions or changes on the machine that affect how to read them.
-- **Data:** where the raw data is (networks, datapoints, evaluation games), since it is too large for git.
+- **Data:** a link to the run's [raw data](#raw-data) and the SHA-256 hash of its archive.
 - **Observations:** anything noticed.
+
+## Raw data
+
+A run's networks, datapoints and evaluation games are too large for git. They are published as one archive in a release of [ox-zero-runs](https://github.com/VladislavKorecky/ox-zero-runs), tagged with the run's name. Release files can be replaced, so the run's entry records the archive's hash.
+
+[ox-zero-weights](https://github.com/VladislavKorecky/ox-zero-weights) is separate: it holds only the networks that ship as [engines](../docs/engines/README.md#weights), and the program downloads from nowhere else. When a run's network ships, the run's entry names its generation and hash.
 
 ## Observations
 
@@ -52,8 +58,11 @@ Something found by accident is an observation, not knowledge, until an experimen
 
 1. An idea is a GitHub issue.
 2. Starting it creates the experiment's folder, with the question, hypotheses and method.
-3. The experiment runs, and its results and conclusion are written.
-4. The conclusion updates [What we know](#what-we-know). It can lead to new tickets, for another experiment or for a change to the engine. What becomes part of the engine is described in docs/, and new facts about the game belong in [oxox-lib](https://github.com/VladislavKorecky/oxox-lib)'s docs.
+3. The maintainer reviews that plan and approves it. Nothing runs before then, however short it is, because the method is cheapest to fix here and a run takes over the computer.
+4. The experiment runs, and its results and conclusion are written.
+5. The conclusion updates [What we know](#what-we-know). It can lead to new tickets, for another experiment or for a change to the engine. What becomes part of the engine is described in docs/, and new facts about the game belong in [oxox-lib](https://github.com/VladislavKorecky/oxox-lib)'s docs.
+
+A normal experiment takes about an hour of computing. A much longer one has to be worth it, and its plan says why.
 
 ## Frozen entries
 
