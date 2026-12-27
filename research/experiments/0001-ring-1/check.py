@@ -55,21 +55,26 @@ def _o_moves(position: Position, plan: dict, literal: bool, counts: dict) -> int
 
 
 def _cells_that_matter(position: Position, plan: dict) -> set[int]:
-    """Every cell that O holds or still plays in `plan`, and the cells next to them.
+    """Every cell that O holds or still plays in `plan`, the cells next to them, and every cell to
+    which the plan has an answer of its own.
 
     An X anywhere else can't be part of a pattern, because every X in one is next to an O, and it
-    doesn't take a cell that O needs."""
+    doesn't take a cell that O needs. The cells with answers stay out of the group because the one
+    move played for the group would take such a cell, and its answer would never be checked."""
     n = position.n
     o_cells = {cell for cell, mark in enumerate(position.cells) if mark == -1}
+    answered: set[int] = set()
     todo = [plan]
     while todo:
         node = todo.pop()
         o_cells.add(node["o"])
-        todo += (node.get("answers") or {}).values()
+        answers = node.get("answers") or {}
+        answered |= {int(x) for x in answers}
+        todo += answers.values()
         if node.get("other"):
             todo.append(node["other"])
     rows_cols = [to_row_col(cell, n) for cell in o_cells]
-    return {
+    return answered | {
         cell
         for cell in range(n * n)
         for row, col in [to_row_col(cell, n)]
