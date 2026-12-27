@@ -21,9 +21,9 @@ The search tries every move of both sides, within two limits:
 - **Depth:** O must win within `k` of its own moves.
 - **Region:** O plays only inside a chosen set of cells, fixed before the search starts.
 
-Both limits hold back only O, the side that has to find a win. They can make the search miss a win, but never invent one.
+Both limits apply to O, the side that has to find a win. They can make the search miss a win, but never invent one.
 
-X is not limited. It may play any empty cell in the region or next to it (diagonals included), or **pass**. The pass stands for every other cell of the board at once, because an X there has no effect:
+X's moves are cut down too, but only by those that provably can't matter. X may play any empty cell in the region or next to it (diagonals included). All its other moves are left out, and a single **pass** stands for them, because an X on any of those cells has no effect:
 
 1. The marks of a pattern alternate, so every X in a pattern is directly next to an O.
 2. O only ever has marks inside the region. An X that is neither in the region nor next to it is therefore never part of a pattern, for either side.
