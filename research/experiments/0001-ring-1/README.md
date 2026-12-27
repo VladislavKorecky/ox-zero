@@ -43,11 +43,11 @@ For an opening at `1,c`, O gets these regions in turn, cut off at the edge of th
 | Medium | 0–5 | `c−3` to `c+3` |
 | Whole board | 0–11 | 0–11 |
 
-In each region, `k` grows from 1 until a win is found or 4 minutes have passed. The first win settles the opening. The openings run one after another on one core, so the search takes at most an hour.
+In each region, `k` grows from 1 until a win is found or 4 minutes have passed. The first win settles the opening. The searches run on five cores, so they take at most a quarter of an hour.
 
 ### The checker
 
-The checker shares no code with the search and takes the rules from oxox-lib. It replays O's plan on the full board. At each of X's turns, every legal move must either have an answer in the plan or be shown to have no effect: it is not next to any cell that O holds or still plays in that part of the plan, and it is not a cell O still plays. Where O wins within 3 moves, the checker also tries every legal X move one by one, without that shortcut.
+The checker shares no code with the search and takes the rules from oxox-lib. It replays O's plan on the full board. At each of X's turns, every legal move must either have an answer in the plan or be shown to have no effect: it is not next to any cell that O holds or still plays in that part of the plan, and it is not a cell O still plays. The checker then replays the plan a second time without that shortcut, playing every legal X move one by one.
 
 An opening is proven lost only if the checker accepts its plan.
 
