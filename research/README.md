@@ -14,7 +14,7 @@ None yet.
 research/
   README.md              this page
   experiments/
-    0001-short-name/     one experiment: README.md, scripts and small results
+    0001-short-name/     one experiment: README.md, scripts and result files
   runs/
     name/                one training run: README.md, config, log, ratings and charts
 ```
