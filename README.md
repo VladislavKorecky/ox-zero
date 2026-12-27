@@ -35,5 +35,6 @@ X wins at once with 5,8, completing `X O X`. `--format json` gives the same answ
 - [Training](docs/training.md): how networks learn through self-play: the training data, the training steps, and starting and resuming runs.
 - [Match runner](docs/match-runner.md): playing engines from two commits against each other: openings, statistics and match records.
 - [Development](docs/development.md): setting up the repository, running tests and lint, CI and releases.
+- [Research](research/README.md): experiments and training runs, what they found, and how they are recorded.
 
 The [rules of OXOX](https://github.com/VladislavKorecky/oxox-lib/blob/main/docs/game-rules.md) and its [game model](https://github.com/VladislavKorecky/oxox-lib/blob/main/docs/game-model.md) (coordinates, win detection, scoring) are in oxox-lib.
