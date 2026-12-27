@@ -6,7 +6,7 @@ What was tried, what came of it, and why the engine is the way it is. [docs/](..
 
 The current answers, each linking to the experiment behind it. This list is the one part of the research that is kept up to date.
 
-None yet.
+- **Every X opening on ring 1 is lost.** O wins within 4 moves ([0001](experiments/0001-ring-1/README.md)).
 
 ## Layout
 

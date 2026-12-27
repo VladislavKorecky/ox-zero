@@ -65,12 +65,41 @@ An opening is proven lost only if the checker accepts its plan.
 
 ## Results
 
-Not run yet.
+Run at commit `920b6ca`:
+
+```
+uv run python research/experiments/0001-ring-1/run.py research/experiments/0001-ring-1/results
+```
+
+It finished in seconds. The checker accepted a plan for every opening, both with and without the shortcut for moves that have no effect. The last column counts the positions it went through without the shortcut, trying every legal X move.
+
+| X opens | O starts with | O wins within | Region | Positions checked |
+|---|---|---|---|---|
+| 1,1 | 0,1 | 3 moves | Small | 283 |
+| 1,2 | 0,3 | 3 moves | Small | 283 |
+| 1,3 | 0,2 | 4 moves | Medium | 17,119 |
+| 1,4 | 0,3 | 4 moves | Medium | 17,119 |
+| 1,5 | 0,4 | 4 moves | Medium | 17,119 |
+
+Against 1,1 and 1,2, O wins with threats alone. The other three need one quiet move, O's second. For example, after X 1,3:
+
+1. O 0,2 threatens 2,4, so X blocks there.
+2. O 3,2 threatens nothing yet, but every X reply loses.
+3. If X plays far away, O 0,3 threatens both 2,3 and 1,4, and X can block only one.
+
+[`results/`](results/) holds the log and the full plans, with O's answer to every X move. When two regions solve an opening at the same moment, both plans are kept, so a rerun can add or lose a second plan.
 
 ## Conclusion
 
-Not run yet.
+**The hypothesis holds: every X opening on ring 1 is lost.** O wins within 3 moves against 1,1 and 1,2, and within 4 against 1,3, 1,4 and 1,5. The board's symmetries carry this over to all 36 cells of ring 1.
+
+This is a proof, not a measurement. It rests on oxox-lib's rules and on the checker, which played every legal X move against every plan.
+
+What follows:
+
+- The result belongs in oxox-lib's game model: [oxox-lib#2](https://github.com/VladislavKorecky/oxox-lib/issues/2).
+- Openings that start on ring 1 are decided before the engines play, unless O's fixed reply spoils the plan.
 
 ## Observations
 
-None yet.
+- The search was far cheaper than planned for: seconds instead of minutes. It may be able to settle other openings too.
