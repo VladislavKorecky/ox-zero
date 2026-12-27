@@ -5,7 +5,8 @@ Usage, from the repository's root:
 
 Each opening is searched in three regions, one deeper k at a time, for at most M minutes per region,
 W searches at once. A checked plan settles its opening and stops the opening's other searches.
-OUT gets one JSON line per finished depth in log.jsonl, and every accepted plan as plan-1-COL.json.
+OUT gets one JSON line per finished depth in log.jsonl, and every accepted plan as
+plan-1-COL.REGION.json.
 """
 
 import argparse
@@ -36,11 +37,13 @@ def search_region(job: tuple[str, int, float, Path]) -> None:
     """Search one opening in one region, deeper and deeper, until a win or the time limit."""
     name, col, minutes, out = job
     deadline = time.monotonic() + minutes * 60
-    solved = out / f"plan-1-{col}.json"
     opening = N + col
 
+    def solved() -> bool:
+        return any(out.glob(f"plan-1-{col}.*.json"))
+
     def stop() -> bool:
-        return time.monotonic() > deadline or solved.exists()
+        return time.monotonic() > deadline or solved()
 
     def log(**entry) -> None:
         line = json.dumps({"opening": f"1,{col}", "region": name, **entry})
@@ -65,11 +68,11 @@ def search_region(job: tuple[str, int, float, Path]) -> None:
             }
             partial = out / f"plan-1-{col}.{name}.partial"
             partial.write_text(json.dumps({"opening": opening, "plan": plan, "checks": checks}))
-            partial.rename(solved)
+            partial.rename(partial.with_suffix(".json"))
             log(proven=True, k=k, checks=checks)
             return
         k += 1
-    log(stopped=True, during_k=k, reason="solved elsewhere" if solved.exists() else "time limit")
+    log(stopped=True, during_k=k, reason="solved elsewhere" if solved() else "time limit")
 
 
 def main() -> None:
