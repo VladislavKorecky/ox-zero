@@ -41,8 +41,14 @@ A training run answers no question by itself. Its entry records what happened, a
 - **Purpose:** why it was started.
 - **Setup:** the commit and commands. The settings are in its `config.toml`.
 - **What happened:** results, and any interruptions or changes on the machine that affect how to read them.
-- **Data:** where the raw data is (networks, datapoints, evaluation games), since it is too large for git.
+- **Data:** a link to the run's [raw data](#raw-data) and the SHA-256 hash of its archive.
 - **Observations:** anything noticed.
+
+## Raw data
+
+A run's networks, datapoints and evaluation games are too large for git. They are published as one archive in a release of [ox-zero-runs](https://github.com/VladislavKorecky/ox-zero-runs), tagged with the run's name. Release files can be replaced, so the run's entry records the archive's hash.
+
+[ox-zero-weights](https://github.com/VladislavKorecky/ox-zero-weights) is separate: it holds only the networks that ship as [engines](../docs/engines/README.md#weights), and the program downloads from nowhere else. When a run's network ships, the run's entry names its generation and hash.
 
 ## Observations
 
