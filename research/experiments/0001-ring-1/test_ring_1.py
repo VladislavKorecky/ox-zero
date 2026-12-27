@@ -119,11 +119,14 @@ def test_grouped_check_sees_a_bad_answer_to_a_far_cell():
     plan = Search(12, region("medium", 3), cell(1, 3)).solve(4)
     after_far_reply = plan["answers"][cell(2, 4)]["other"]
     taken = {cell(1, 3), cell(0, 2), cell(2, 4), cell(3, 2), cell(0, 3)}  # X can't play these
+    wins = {cell(0, 4)}  # O X O on 0,3 to 0,5: here the answer is a good one
     for far in range(144):
-        if far not in after_far_reply["answers"] and far not in taken:
+        if far not in after_far_reply["answers"] and far not in taken | wins:
             bad = copy.deepcopy(plan)
             node = bad["answers"][cell(2, 4)]["other"]
-            node["answers"][far] = {"o": cell(11, 11)}  # wins nothing
+            # A bad answer. The cells around 0,5 have answers of their own one level up, so
+            # nothing but this answer gives the mistake away.
+            node["answers"][far] = {"o": cell(0, 5)}
             for literal in (True, False):
                 with pytest.raises(PlanError):
                     check(12, cell(1, 3), bad, literal=literal)
