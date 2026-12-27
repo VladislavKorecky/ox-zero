@@ -16,6 +16,7 @@ uv sync
 - `src/ox_zero_match/`: the [match runner](match-runner.md), which plays engine builds against each other. It isn't shipped in the distribution.
 - `src/ox_zero_train/`: [training](training.md). It isn't shipped in the distribution either.
 - `tests/`: the pytest suite. `tests/fingerprints/` holds each engine's [fingerprint](engines/README.md#fingerprints) and the script that writes them.
+- `research/`: the records of [experiments and training runs](../research/README.md). It isn't shipped in the distribution.
 
 ## Tests
 

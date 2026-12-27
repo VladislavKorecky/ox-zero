@@ -235,5 +235,5 @@ matches/
 # Engine builds of the match runner, one folder per commit
 builds/
 
-# Training runs
-runs/
+# Training runs (their records in research/runs/ are kept)
+/runs/
