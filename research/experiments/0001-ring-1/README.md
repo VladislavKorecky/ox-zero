@@ -85,7 +85,7 @@ Against 1,1 and 1,2, O wins with threats alone. The other three need one quiet m
 
 1. O 0,2 threatens 2,4, so X blocks there.
 2. O 3,2 threatens nothing yet, but every X reply loses.
-3. If X plays far away, O 0,3 threatens both 2,3 and 1,4, and X can block only one.
+3. If X plays far away, O 0,3 threatens 2,3. X has to block there, but its own mark then completes O's line: O wins at 1,4, with `O X O` on 3,2, 2,3 and 1,4.
 
 [`results/`](results/) holds the log and the full plans, with O's answer to every X move. When two regions solve an opening at the same moment, both plans are kept, so a rerun can add or lose a second plan.
 
