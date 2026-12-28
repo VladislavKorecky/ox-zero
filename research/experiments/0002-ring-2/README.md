@@ -33,12 +33,41 @@ The checker replays every plan twice: once treating X moves that have no effect 
 
 ## Results
 
-Not run yet.
+Run overnight at commit `3edefd3`, on an Apple M3 with nothing else to do:
+
+```
+uv run python research/experiments/0002-ring-2/run.py research/experiments/0002-ring-2/results
+```
+
+It ran for its full 7 hours and **found no win for O**. The table shows how many O moves deep each search got:
+
+| X opens | Small region | Medium region | Whole board |
+|---|---|---|---|
+| 2,2 | complete | 8 | 5 |
+| 2,3 | complete | 7 | 5 |
+| 2,4 | complete | 7 | 5 |
+| 2,5 | complete | 7 | 5 |
+
+**Complete** means that no depth is left to search. The small region has 25 cells and X's mark takes one, so O can't play more than 24 moves in it, and the search went past that.
+
+In the medium region, each extra move took 17 to 33 times longer than the last: 7 moves took about half an hour, and 8 took two hours for 2,2.
+
+No plan was found, so the checker had nothing to check. [`results/log.jsonl`](results/log.jsonl) lists every finished depth.
 
 ## Conclusion
 
-Not run yet.
+**Unknown for all four openings.** The hypothesis is neither proven nor disproven, but ring 2 is clearly not weak in the way ring 1 is:
+
+- Every ring-1 opening is lost within 4 moves of O, in the small or medium region. Against ring 2, no win turned up within 5 moves on the whole board, or within 7 in the medium region.
+- O can't force a win with moves in the small region alone, however long it takes. This is exact: the pass always stands for a real move there, because X never runs out of far cells.
+- If O can force a win, it needs cells outside the small region and more moves than were searched.
+
+These are results of the search alone. The checker confirms wins, not their absence. What supports them is that the search agrees with a brute force on small boards ([0001's tests](../0001-ring-1/test_ring_1.py)).
+
+What follows: ring-2 openings stay among the openings for matches, because none is proven lost.
 
 ## Observations
 
-None yet.
+- On the whole board no cell is far, so the pass there is a move X doesn't really have. In principle that could hide a win for O. It can't invent one.
+- The small-region searches kept repeating themselves after 24 moves, until their time ran out, and held four cores for hours. A search should stop once its depth exceeds the region's free cells.
+- Going much deeper needs a better search, not more time. Remembering positions that were already searched is the obvious candidate.
