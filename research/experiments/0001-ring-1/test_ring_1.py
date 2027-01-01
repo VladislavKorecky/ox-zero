@@ -114,6 +114,24 @@ def test_checker_tries_moves_near_the_plan_one_by_one():
         check(12, cell(1, 1), plan, literal=False)
 
 
+def test_grouped_check_sees_a_bad_answer_to_a_far_cell():
+    """The one move played for the whole group must not hide an answer deeper in the plan."""
+    plan = Search(12, region("medium", 3), cell(1, 3)).solve(4)
+    after_far_reply = plan["answers"][cell(2, 4)]["other"]
+    taken = {cell(1, 3), cell(0, 2), cell(2, 4), cell(3, 2), cell(0, 3)}  # X can't play these
+    wins = {cell(0, 4)}  # O X O on 0,3 to 0,5: here the answer is a good one
+    for far in range(144):
+        if far not in after_far_reply["answers"] and far not in taken | wins:
+            bad = copy.deepcopy(plan)
+            node = bad["answers"][cell(2, 4)]["other"]
+            # A bad answer. The cells around 0,5 have answers of their own one level up, so
+            # nothing but this answer gives the mistake away.
+            node["answers"][far] = {"o": cell(0, 5)}
+            for literal in (True, False):
+                with pytest.raises(PlanError):
+                    check(12, cell(1, 3), bad, literal=literal)
+
+
 def test_regions():
     assert set(region("small", 1)) == {cell(r, c) for r in range(4) for c in range(4)}
     assert set(region("medium", 5)) == {cell(r, c) for r in range(6) for c in range(2, 9)}
