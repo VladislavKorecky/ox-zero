@@ -29,7 +29,7 @@ X's moves are cut down too, but only by those that provably can't matter. X may 
 2. O only ever has marks inside the region. An X that is neither in the region nor next to it is therefore never part of a pattern, for either side.
 3. It doesn't block O either, because O never plays on its cell.
 
-The real board can run out of such cells while the search always allows a pass. That only helps X.
+The real board can run out of such cells while the search always allows a pass. That only helps X. The formal proof is in [proof.md](proof.md).
 
 A position counts as "O wins" or "not found". The search stops looking at a position's other moves once one of them settles it, and it tries threats and blocks first. Neither changes the answer.
 
