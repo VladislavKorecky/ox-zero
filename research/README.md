@@ -7,6 +7,7 @@ What was tried, what came of it, and why the engine is the way it is. [docs/](..
 The current answers, each linking to the experiment behind it. This list is the one part of the research that is kept up to date.
 
 - **Every X opening on ring 1 is lost.** O wins within 4 moves ([0001](experiments/0001-ring-1/README.md)).
+- **Ring-2 openings are unknown.** O has no win using only the cells close to X's mark, and none was found within 5 moves on the whole board ([0002](experiments/0002-ring-2/README.md)).
 
 ## Layout
 
