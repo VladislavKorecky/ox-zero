@@ -5,7 +5,6 @@ holds only the tensors, in safetensors format, and loads only into the shape it 
 """
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
 from pathlib import Path
 
 import torch
@@ -15,21 +14,11 @@ from safetensors.torch import load_file, save_file
 from torch import nn
 
 from ox_zero.ai.alphazero.encoding import PLANES, encode, relative_board
+from ox_zero.ai.alphazero.shape import NetworkShape  # noqa: F401 (re-exported)
 
 
 class WeightsError(Exception):
     """A weights file that can't be read or doesn't fit the network's shape."""
-
-
-@dataclass(frozen=True)
-class NetworkShape:
-    """The architecture of a network: board size n, residual blocks, channels per convolution,
-    and the width of the value head's hidden layer."""
-
-    n: int
-    blocks: int
-    channels: int
-    value_hidden: int
 
 
 class _ResidualBlock(nn.Module):

@@ -153,13 +153,13 @@ For a **finished game**, `move` and `analyse` answer at once, without searching 
 `info` takes no verbosity and always reports everything: the version on the first line, then `engines`, the names of the build's engines in alphabetical order.
 
 ```
-= 1.0.0
-  engines mcts-1
+= 1.1.0
+  engines mcts-1 origin
 
 ```
 
 ```
-{"final": true, "version": "1.0.0", "engines": ["mcts-1"]}
+{"final": true, "version": "1.1.0", "engines": ["mcts-1", "origin"]}
 ```
 
 ### Progress reports

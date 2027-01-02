@@ -8,7 +8,7 @@ Nobody can teach it what we don't know ourselves, so it learns from nothing but 
 
 ## What's here
 - **The `ox-zero` program:** a stateless command-line engine. Every call is one question about a position (the best move, or a live analysis) and one answer, in text or JSON. Frontends build on it, such as the terminal analysis board [ox-zero-tui](https://github.com/VladislavKorecky/ox-zero-tui).
-- **Named engines:** a build ships several engines, such as `mcts-1`. A name pins exactly how an engine plays and says nothing about strength, so a small engine for old hardware and a large one can both be in play. Today's engine, `mcts-1`, is plain Monte Carlo tree search, the baseline the AlphaZero engines will be measured against.
+- **Named engines:** a build ships several engines, such as `mcts-1`. A name pins exactly how an engine plays and says nothing about strength, so a small engine for old hardware and a large one can both be in play. Today there are two: `mcts-1`, plain Monte Carlo tree search, the baseline; and `origin`, the first AlphaZero engine, trained by self-play.
 - **The match runner:** plays two engines, from any two commits, against each other over many openings and reports the Elo difference.
 
 ## Quick start
