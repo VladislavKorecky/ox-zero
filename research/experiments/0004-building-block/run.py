@@ -390,6 +390,8 @@ class Experiment:
                     for s in seeds
                 ]
                 found = self.results(trainings)
+                if not all(math.isfinite(loss) for x in found for loss in x.values()):
+                    raise SystemExit(f"a learning check of {block.name} diverged: find the cause")
                 cpu, gpu = found[: len(seeds)], found[len(seeds) :]
                 verdicts = {
                     loss: verdict([x[loss] for x in cpu], [x[loss] for x in gpu])
@@ -533,7 +535,8 @@ def main() -> None:
     ).stdout.strip()
     experiment.log(part=args.part, commit=commit, setup=setup, time=time.time())
     for name in (signal.SIGTERM, signal.SIGHUP):  # being killed also has to stop the workers
-        signal.signal(name, signal.default_int_handler)
+        if signal.getsignal(name) is not signal.SIG_IGN:  # nohup ignores SIGHUP on purpose
+            signal.signal(name, signal.default_int_handler)
     try:
         [experiment.part_1, experiment.part_2, experiment.part_3][args.part - 1]()
     except KeyboardInterrupt:

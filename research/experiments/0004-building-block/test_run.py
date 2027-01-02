@@ -227,3 +227,18 @@ def test_a_log_is_only_continued_with_the_same_setup(runner, tmp_path):
     runner.check_setup(path, setup | {"code": "b"}, accept_changes=True)
     with pytest.raises(SystemExit):  # a smoke run never mixes with a real one
         runner.check_setup(path, setup | {"smoke": True}, accept_changes=True)
+
+
+@pytest.mark.parametrize("device", ["cpu", "mps"])
+def test_a_learning_check_that_diverged_stops_the_experiment(runner, tmp_path, device):
+    fake = FakeExperiment(runner, tmp_path, additive)
+    original = fake.experiment.run_trainings
+
+    def diverges(trainings):
+        for t, losses in original(trainings):
+            broken = t.device == device and t.seed == 0
+            yield t, losses | ({"policy": float("inf")} if broken else {})
+
+    fake.experiment.run_trainings = diverges
+    with pytest.raises(SystemExit):
+        fake.experiment.part_1()
