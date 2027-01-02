@@ -64,3 +64,9 @@ def test_network_only_step_does_what_the_trainer_does(runner):
     train(theirs, runner.optimizer_for(theirs), data, 2, runner.BATCH, 0, "cpu")
     for a, b in zip(ours.state_dict().values(), theirs.state_dict().values(), strict=True):
         assert torch.allclose(a, b, atol=1e-6)
+
+
+def test_a_missing_temperature_is_logged_as_missing(runner):
+    reading = {"temp": {"cpu_temp_avg": 80.04, "gpu_temp_avg": None}}
+    assert runner.temperature(reading, "cpu_temp_avg") == 80.0
+    assert runner.temperature(reading, "gpu_temp_avg") is None

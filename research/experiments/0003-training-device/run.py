@@ -281,6 +281,12 @@ class Experiment:
         self.learning()
 
 
+def temperature(reading: dict, sensor: str) -> float | None:
+    """One of macmon's temperatures, or None when it has no reading, which happens now and then."""
+    value = reading["temp"][sensor]
+    return None if value is None else round(value, 1)
+
+
 def log_heat(out: Path, macmon: subprocess.Popen) -> None:
     """Copy macmon's temperatures, clock speeds and swapped memory, with macOS's thermal pressure
     level."""
@@ -291,8 +297,8 @@ def log_heat(out: Path, macmon: subprocess.Popen) -> None:
             pressure = subprocess.run(command, capture_output=True, text=True).stdout.split()
             entry = {
                 "time": round(time.time(), 1),
-                "cpu_temp": round(reading["temp"]["cpu_temp_avg"], 1),
-                "gpu_temp": round(reading["temp"]["gpu_temp_avg"], 1),
+                "cpu_temp": temperature(reading, "cpu_temp_avg"),
+                "gpu_temp": temperature(reading, "gpu_temp_avg"),
                 "cpu_mhz": reading["pcpu_freq_mhz"],
                 "gpu_mhz": reading["gpu_freq_mhz"],
                 "pressure": int(pressure[-1]) if pressure else None,

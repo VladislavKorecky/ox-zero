@@ -65,3 +65,84 @@ Later experiments with origin's block and batches of 256 use the fastest setup a
 - Other batch sizes and blocks may favour the other device.
 - Long runs are made only at 4×16. Heat may slow larger networks differently.
 - Nothing here measures self-play, which evaluates positions one at a time.
+
+## Results
+
+Run at commit `cc28d7c` with PyTorch 2.16.0:
+
+```
+uv run python research/experiments/0003-training-device/run.py runs/origin research/experiments/0003-training-device/results
+uv run --with matplotlib python research/experiments/0003-training-device/report.py research/experiments/0003-training-device/results research/experiments/0003-training-device/heat.png
+```
+
+It took 43 minutes. Every measurement is in [`results/log.jsonl`](results/log.jsonl).
+
+### Short measurements
+
+Whole training steps per second, as the median of three with the range in brackets:
+
+| Network | CPU | GPU | GPU ÷ CPU |
+|---|---|---|---|
+| 4×16 | 20.0 (19.8–20.4) | 95.5 (92.0–96.0) | 4.8 |
+| 4×32 | 8.3 (7.8–8.8) | 45.1 (38.9–45.4) | 5.4 |
+| 6×64 | 2.44 (2.39–2.55) | 12.4 (11.3–13.9) | 5.1 |
+| 10×128 | 0.67 (0.64–0.74) | 2.77 (2.34–2.83) | 4.1 |
+
+Four trainings side by side, all four counted together:
+
+| Network | CPU | GPU |
+|---|---|---|
+| 4×16 | 23.2 (23.0–25.5) | 129.7 (129.6–130.8) |
+| 4×32 | 9.5 (9.5–9.8) | 40.4 (40.1–41.1) |
+
+**Preparing batches.** At 4×16 the GPU makes 95.5 whole steps per second and 119.3 without preparation. That is 10.5 ms against 8.4 ms, so preparation takes 2.1 ms, or 20% of the step. For larger networks it is lost in the variation between measurements.
+
+### Long runs
+
+The CPU was more than 30% slower in both kinds of setup, so only the GPU had long runs, both at 4×16:
+
+| Setup | Short measurement | Last 2 minutes | The 2 minutes before |
+|---|---|---|---|
+| One training | 95.5 | 87.9 | 88.6 |
+| Four side by side | 129.7 | 97.7 | 95.5 |
+
+![Chip temperature, thermal pressure and training speed during the two long runs](heat.png)
+
+Neither was still slowing down noticeably at the end. Heat cost one training 8% of its speed and four side by side 25%. The chip gets cooler during the runs because macOS lowers its clock speeds.
+
+### Learning
+
+Losses on generation 101 after training, lower is better:
+
+| Seed | Policy, CPU | Policy, GPU | Value, CPU | Value, GPU |
+|---|---|---|---|---|
+| 0 | 3.157 | 3.130 | 0.833 | 0.842 |
+| 1 | 3.034 | 3.052 | 0.826 | 0.823 |
+| 2 | 3.041 | 3.046 | 0.829 | 0.824 |
+| Mean | 3.077 | 3.076 | 0.829 | 0.830 |
+
+The means differ by less than 0.1%, so no more seeds were needed.
+
+### What went wrong
+
+The temperature log stops 31 minutes in, during the 6×64 measurements. `macmon` returned an empty reading and the logger failed on it. The long runs were already complete, and the speeds and losses are measured separately, so they aren't affected. `run.py` now logs such a reading as missing.
+
+## Conclusion
+
+**Train on the GPU.** It is 4 to 5 times as fast at every size tested.
+
+1. **The GPU is at least twice as fast for large networks: confirmed.** It is 5.1 times as fast at 6×64 and 4.1 times at 10×128.
+2. **Preparing batches holds the GPU back for small networks: wrong by the limit set beforehand.** It takes 20% of the step at 4×16, and the limit was a quarter. The network-only measurement always came right after the whole-step one, on a slightly hotter computer, so the real share may be a little higher.
+3. **Networks learn equally well on both: nothing speaks against it** at 4×16 with three seeds.
+
+What follows for later experiments with origin's block and batches of 256:
+
+- **One network:** the GPU.
+- **Many networks at 4×16:** four side by side on the GPU, which is 11% faster in total once hot.
+- **Many networks at 4×32:** one after another on the GPU. Side by side is slower there.
+- **6×64 and larger:** the GPU, once the learning check has been repeated at that size.
+
+## Observations
+
+- Side by side, the speed fell from about 104 to 97 steps per second in the seventh minute and didn't recover. Swapped memory fell at the same time, so something else on the computer may have been the cause rather than heat.
+- Four CPU trainings with one thread each are only 15% faster in total than one with four threads.
