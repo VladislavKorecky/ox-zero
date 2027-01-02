@@ -8,7 +8,7 @@ On which device does a network train faster, and does the answer change with the
 
 1. **The GPU is at least twice as fast for large networks.** Wrong if its whole training step is less than twice as fast as the CPU's at 6×64 or at 10×128 (blocks × channels).
 2. **Preparing batches holds the GPU back for small networks.** Wrong if preparation takes less than a quarter of the GPU's step at 4×16.
-3. **Networks learn equally well on both.** Wrong if, for the policy loss or the value loss on unseen games, the mean difference between the devices at the same seed is larger than the range of the CPU's three seeds. Tested at 4×16 only.
+3. **Networks learn equally well on both.** Wrong if the GPU's policy loss or value loss on unseen games is higher than the CPU's at every seed, and by more than 2% on average. Tested at 4×16 only.
 
 Which device wins at 4×16 and 4×32 is open.
 
@@ -34,19 +34,19 @@ The CPU uses PyTorch's default of 4 threads. Each measurement runs for at least 
 
 Small experiments can also train several networks at once. So 4×16 and 4×32 are timed once more as four trainings side by side on each device, counting the steps of all four together. Each has one CPU thread, which on the GPU only prepares batches. Larger networks are left out because four of them may not fit in memory.
 
-Short measurements don't show whether a device slows down once the computer is hot. So the fastest setup of each device at 4×16 also runs for 5 minutes, and its last minute is compared with its first.
+Short measurements don't show whether a device slows down once the computer is hot. So at 4×16, one training and four side by side also run for 3 minutes on each device, and the last minute is compared with the first.
 
 ### Learning
 
-A 4×16 network trains for 1,500 steps, about one generation of origin, on generations 91–100. It is then scored on generation 101, which it has not seen: policy loss and value loss, in evaluation mode. This is done with 3 seeds on each device. A seed fixes the starting weights and the batches, so both devices get the same ones.
+A 4×16 network trains for 1,500 steps, about one generation of origin, on generations 91–100. It is then scored on generation 101, which it has not seen: policy loss and value loss, in evaluation mode. This is done with 3 seeds on each device. A seed fixes the starting weights and the batches, so both devices get the same ones. The results list every seed. If a loss is more than 2% higher on the GPU on average but not at every seed, three more seeds are trained on each device and the average of all six decides.
 
 ### Runtime
 
-About 50 minutes: half an hour for speed, of which 10 minutes are the long runs, and up to 20 minutes for learning.
+About 50 minutes: half an hour for speed, of which 12 minutes are the long runs, and up to 20 minutes for learning. Three more seeds would add up to 20 minutes.
 
 ### How the result is used
 
-Later experiments with origin's block and batches of 256 use the setup that gives the most steps per second at their network size, judged at 4×16 by the last minute of the long runs. A different block or batch size needs a short timing of its own first. Before a network larger than 4×32 trains on the GPU, the learning check is repeated at its size. If hypothesis 3 is wrong, training stays on the CPU until the difference is explained.
+Later experiments with origin's block and batches of 256 use the fastest setup at their network size, judged at 4×16 by the last minute of the long runs. An experiment that trains one network uses the device that is faster for one training. An experiment that trains many uses whichever setup gives the most steps per second in total. A different block or batch size needs a short timing of its own first. The learning check is repeated before the GPU trains a network larger than 4×32 or one with a different block. If hypothesis 3 is wrong, training stays on the CPU until the difference is explained.
 
 ### What the method can't show
 
