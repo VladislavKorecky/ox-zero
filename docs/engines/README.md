@@ -4,7 +4,9 @@ What a named engine is, what its name promises, and how names come and go. How a
 
 ## Names
 
-An engine is a player: an implementation with fixed settings, and once networks exist, fixed weights. It has a name and a generation, such as `mcts-1` or `large-2`, made of lowercase letters, digits and hyphens. The one exception is `origin`, the first network engine: its name is reserved for it alone, so a change to its play makes an engine with another name, never `origin-2`. The names are practical labels for telling engines apart at a glance, and they say nothing about strength: a small engine for older hardware can come after a large one, and both stay in play.
+An engine is a player: an implementation with fixed settings, and once networks exist, fixed weights. It has a name and a generation, such as `mcts-1` or `large-2`, made of lowercase letters, digits and hyphens. The names are practical labels for telling engines apart at a glance, and they say nothing about strength: a small engine for older hardware can come after a large one, and both stay in play.
+
+**Exception:** `origin`, the first network engine, has no generation. The name is reserved for it alone, so a change to its play makes an engine with another name, never `origin-2`.
 
 A build ships several engines, listed in its registry, `ENGINES` in `src/ox_zero/ai/registry.py`, and reported by [`info`](../cli.md#info).
 
@@ -21,7 +23,7 @@ A network engine plays only the board size its network was trained for. Any othe
 
 ## How engines play
 
-- [AlphaZero](alphazero.md): the network engines' search, network and position encoding, which `origin` uses.
+- [AlphaZero](alphazero.md): the network engines' search, network and position encoding.
 - [Pure MCTS](mcts.md): `mcts-1`, the baseline.
 
 ## A name pins play

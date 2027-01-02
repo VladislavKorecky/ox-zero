@@ -1,6 +1,6 @@
 # AlphaZero
 
-How the network engines play: AlphaZero's tree search guided by a policy-value network, in `src/ox_zero/ai/alphazero/`. The engine `origin` uses it.
+How the network engines play: AlphaZero's tree search guided by a policy-value network, in `src/ox_zero/ai/alphazero/`.
 
 ## Encoding
 
