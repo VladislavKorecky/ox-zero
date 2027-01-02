@@ -8,6 +8,7 @@ The current answers, each linking to the experiment behind it. This list is the 
 
 - **Every X opening on ring 1 is lost.** O wins within 4 moves ([0001](experiments/0001-ring-1/README.md)).
 - **Ring-2 openings are unknown.** O has no win using only the cells close to X's mark, and none was found within 5 moves on the whole board ([0002](experiments/0002-ring-2/README.md)).
+- **Networks train 4 to 5 times as fast on the Apple GPU as on the CPU,** from 4×16 to 10×128, and a 4×16 network learns equally well on both ([0003](experiments/0003-training-device/README.md)).
 
 ## Layout
 
