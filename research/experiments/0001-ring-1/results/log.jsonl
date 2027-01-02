@@ -1,0 +1,69 @@
+{"opening": "1,1", "region": "small", "k": 1, "win": false, "nodes": 1, "seconds": 0.0}
+{"opening": "1,2", "region": "small", "k": 1, "win": false, "nodes": 1, "seconds": 0.0}
+{"opening": "1,1", "region": "small", "k": 2, "win": false, "nodes": 6, "seconds": 0.0}
+{"opening": "1,1", "region": "small", "k": 3, "win": true, "nodes": 5, "seconds": 0.0}
+{"opening": "1,2", "region": "small", "k": 2, "win": false, "nodes": 4, "seconds": 0.0}
+{"opening": "1,2", "region": "small", "k": 3, "win": true, "nodes": 9, "seconds": 0.0}
+{"opening": "1,3", "region": "small", "k": 1, "win": false, "nodes": 1, "seconds": 0.0}
+{"opening": "1,4", "region": "small", "k": 1, "win": false, "nodes": 1, "seconds": 0.0}
+{"opening": "1,4", "region": "small", "k": 2, "win": false, "nodes": 4, "seconds": 0.0}
+{"opening": "1,3", "region": "small", "k": 2, "win": false, "nodes": 4, "seconds": 0.0}
+{"opening": "1,4", "region": "small", "k": 3, "win": false, "nodes": 61, "seconds": 0.0}
+{"opening": "1,3", "region": "small", "k": 3, "win": false, "nodes": 61, "seconds": 0.0}
+{"opening": "1,5", "region": "small", "k": 1, "win": false, "nodes": 1, "seconds": 0.0}
+{"opening": "1,4", "region": "small", "k": 4, "win": false, "nodes": 558, "seconds": 0.0}
+{"opening": "1,1", "region": "small", "proven": true, "k": 3, "checks": {"grouped": {"o_moves": 3, "positions": 21}, "literal": {"o_moves": 3, "positions": 283}}}
+{"opening": "1,1", "region": "medium", "stopped": true, "during_k": 1, "reason": "solved elsewhere"}
+{"opening": "1,3", "region": "small", "k": 4, "win": false, "nodes": 558, "seconds": 0.0}
+{"opening": "1,2", "region": "medium", "k": 1, "win": false, "nodes": 1, "seconds": 0.0}
+{"opening": "1,2", "region": "medium", "k": 2, "win": false, "nodes": 4, "seconds": 0.0}
+{"opening": "1,5", "region": "small", "k": 2, "win": false, "nodes": 4, "seconds": 0.0}
+{"opening": "1,2", "region": "small", "proven": true, "k": 3, "checks": {"grouped": {"o_moves": 3, "positions": 31}, "literal": {"o_moves": 3, "positions": 283}}}
+{"opening": "1,2", "region": "medium", "k": 3, "win": true, "nodes": 9, "seconds": 0.0}
+{"opening": "1,5", "region": "small", "k": 3, "win": false, "nodes": 61, "seconds": 0.0}
+{"opening": "1,3", "region": "medium", "k": 1, "win": false, "nodes": 1, "seconds": 0.0}
+{"opening": "1,3", "region": "medium", "k": 2, "win": false, "nodes": 4, "seconds": 0.0}
+{"opening": "1,5", "region": "small", "k": 4, "win": false, "nodes": 558, "seconds": 0.0}
+{"opening": "1,3", "region": "medium", "k": 3, "win": false, "nodes": 145, "seconds": 0.0}
+{"opening": "1,3", "region": "medium", "k": 4, "win": true, "nodes": 100, "seconds": 0.0}
+{"opening": "1,4", "region": "small", "k": 5, "win": false, "nodes": 2411, "seconds": 0.0}
+{"opening": "1,3", "region": "small", "k": 5, "win": false, "nodes": 2411, "seconds": 0.0}
+{"opening": "1,5", "region": "small", "k": 5, "win": false, "nodes": 2411, "seconds": 0.0}
+{"opening": "1,2", "region": "medium", "proven": true, "k": 3, "checks": {"grouped": {"o_moves": 3, "positions": 31}, "literal": {"o_moves": 3, "positions": 283}}}
+{"opening": "1,4", "region": "medium", "k": 1, "win": false, "nodes": 1, "seconds": 0.0}
+{"opening": "1,4", "region": "medium", "k": 2, "win": false, "nodes": 4, "seconds": 0.0}
+{"opening": "1,4", "region": "medium", "k": 3, "win": false, "nodes": 145, "seconds": 0.0}
+{"opening": "1,4", "region": "medium", "k": 4, "win": true, "nodes": 114, "seconds": 0.0}
+{"opening": "1,3", "region": "small", "k": 6, "win": false, "nodes": 6606, "seconds": 0.0}
+{"opening": "1,5", "region": "small", "k": 6, "win": false, "nodes": 6606, "seconds": 0.0}
+{"opening": "1,4", "region": "small", "k": 6, "win": false, "nodes": 6606, "seconds": 0.0}
+{"opening": "1,4", "region": "small", "k": 7, "win": false, "nodes": 16053, "seconds": 0.1}
+{"opening": "1,5", "region": "small", "k": 7, "win": false, "nodes": 16053, "seconds": 0.1}
+{"opening": "1,3", "region": "small", "k": 7, "win": false, "nodes": 16053, "seconds": 0.1}
+{"opening": "1,4", "region": "small", "k": 8, "win": false, "nodes": 38706, "seconds": 0.2}
+{"opening": "1,5", "region": "small", "k": 8, "win": false, "nodes": 38706, "seconds": 0.2}
+{"opening": "1,3", "region": "small", "k": 8, "win": false, "nodes": 38706, "seconds": 0.2}
+{"opening": "1,3", "region": "medium", "proven": true, "k": 4, "checks": {"grouped": {"o_moves": 4, "positions": 590}, "literal": {"o_moves": 4, "positions": 17119}}}
+{"opening": "1,3", "region": "small", "stopped": true, "during_k": 9, "reason": "solved elsewhere"}
+{"opening": "1,1", "region": "whole", "stopped": true, "during_k": 1, "reason": "solved elsewhere"}
+{"opening": "1,5", "region": "medium", "k": 1, "win": false, "nodes": 1, "seconds": 0.0}
+{"opening": "1,2", "region": "whole", "stopped": true, "during_k": 1, "reason": "solved elsewhere"}
+{"opening": "1,3", "region": "whole", "stopped": true, "during_k": 1, "reason": "solved elsewhere"}
+{"opening": "1,5", "region": "medium", "k": 2, "win": false, "nodes": 4, "seconds": 0.0}
+{"opening": "1,4", "region": "whole", "k": 1, "win": false, "nodes": 1, "seconds": 0.0}
+{"opening": "1,4", "region": "whole", "k": 2, "win": false, "nodes": 4, "seconds": 0.0}
+{"opening": "1,5", "region": "medium", "k": 3, "win": false, "nodes": 145, "seconds": 0.0}
+{"opening": "1,5", "region": "medium", "k": 4, "win": true, "nodes": 114, "seconds": 0.0}
+{"opening": "1,4", "region": "whole", "k": 3, "win": false, "nodes": 553, "seconds": 0.0}
+{"opening": "1,4", "region": "whole", "k": 4, "win": true, "nodes": 276, "seconds": 0.0}
+{"opening": "1,4", "region": "medium", "proven": true, "k": 4, "checks": {"grouped": {"o_moves": 4, "positions": 702}, "literal": {"o_moves": 4, "positions": 17119}}}
+{"opening": "1,5", "region": "whole", "k": 1, "win": false, "nodes": 1, "seconds": 0.0}
+{"opening": "1,5", "region": "whole", "k": 2, "win": false, "nodes": 4, "seconds": 0.0}
+{"opening": "1,4", "region": "small", "stopped": true, "during_k": 9, "reason": "solved elsewhere"}
+{"opening": "1,5", "region": "whole", "k": 3, "win": false, "nodes": 553, "seconds": 0.0}
+{"opening": "1,5", "region": "whole", "k": 4, "win": true, "nodes": 276, "seconds": 0.0}
+{"opening": "1,5", "region": "small", "k": 9, "win": false, "nodes": 82166, "seconds": 0.3}
+{"opening": "1,5", "region": "medium", "proven": true, "k": 4, "checks": {"grouped": {"o_moves": 4, "positions": 702}, "literal": {"o_moves": 4, "positions": 17119}}}
+{"opening": "1,5", "region": "small", "stopped": true, "during_k": 10, "reason": "solved elsewhere"}
+{"opening": "1,4", "region": "whole", "proven": true, "k": 4, "checks": {"grouped": {"o_moves": 4, "positions": 1982}, "literal": {"o_moves": 4, "positions": 17119}}}
+{"opening": "1,5", "region": "whole", "proven": true, "k": 4, "checks": {"grouped": {"o_moves": 4, "positions": 1982}, "literal": {"o_moves": 4, "positions": 17119}}}
