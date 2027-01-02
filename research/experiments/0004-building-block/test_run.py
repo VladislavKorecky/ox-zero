@@ -199,3 +199,31 @@ def test_stored_boards_become_positions_with_the_right_side_to_move(runner):
     assert to_move(empty) is Mark.X
     after = play(empty, parse_move("5,5", 12))
     assert runner.position(np.array(relative_board(after), np.int8)) == after
+
+
+@pytest.mark.parametrize(
+    ("growth", "expected"),
+    [
+        ([0.3, 0.31, 0.3, 0.29], "confirmed"),
+        ([-0.3, -0.31, -0.3, -0.29], "wrong"),
+        ([0.3, -0.31, 0.3, -0.29], "undecided"),
+        ([float("-inf"), 0.3, 0.3, 0.3], "undecided"),  # a training diverged
+        ([float("nan"), 0.3, 0.3, 0.3], "undecided"),
+    ],
+)
+def test_hypothesis_3_needs_a_clear_and_finite_difference(runner, growth, expected):
+    assert runner.sign_of(growth) == expected
+
+
+def test_a_log_is_only_continued_with_the_same_setup(runner, tmp_path):
+    path = tmp_path / "log.jsonl"
+    setup = {"smoke": False, "code": "a", "torch": "1"}
+    runner.check_setup(path, setup, accept_changes=False)  # nothing to continue yet
+    path.write_text(json.dumps({"part": 1, "setup": setup}) + "\n")
+    runner.check_setup(path, setup, accept_changes=False)
+    for change in ({"code": "b"}, {"torch": "2"}, {"smoke": True}):
+        with pytest.raises(SystemExit):
+            runner.check_setup(path, setup | change, accept_changes=False)
+    runner.check_setup(path, setup | {"code": "b"}, accept_changes=True)
+    with pytest.raises(SystemExit):  # a smoke run never mixes with a real one
+        runner.check_setup(path, setup | {"smoke": True}, accept_changes=True)

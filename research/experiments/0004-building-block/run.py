@@ -2,18 +2,23 @@
 
 Usage, from the repository's root, with origin's raw data in RUN:
     uv run python research/experiments/0004-building-block/run.py RUN OUT PART [--smoke]
+        [--accept-changes]
 
 PART is 1, 2 or 3. All parts share OUT: each needs the one before, and writes its trainings and
 decisions to OUT/log.jsonl. A part that was interrupted continues when it is started again, without
-repeating finished trainings. --smoke trains for a moment, to see that everything works.
+repeating finished trainings. Ctrl-C stops it at once. If the code or PyTorch has changed since OUT
+was started, its trainings may not be comparable, so the script refuses to go on without
+--accept-changes. --smoke trains for a moment, to see that everything works.
 """
 
 import argparse
+import hashlib
 import importlib.util
 import itertools
 import json
 import math
 import multiprocessing
+import signal
 import statistics
 import subprocess
 import time
@@ -38,7 +43,7 @@ BATCH = 256
 WEIGHT_DECAY = 0.0001
 SMALL, DEEP = (4, 16), (8, 16)
 TRAINED_ON = range(96, 101)
-SCORED_ON = {"compare": range(101, 106), "tune": range(106, 107)}
+SCORED_ON = {"compare": range(101, 106), "tune": range(106, 107), "check": range(106, 107)}
 RATES = (0.0001, 0.0003, 0.001, 0.003, 0.01)  # the first and last only if their neighbour is best
 RATE_SEEDS, COMPARE_SEEDS, CONFIRM_SEEDS = range(2), range(10, 14), range(20, 24)
 NEW_ACTIVATIONS = ("leaky", "swish", "mish")
@@ -102,6 +107,17 @@ def better(a: list[float], b: list[float]) -> bool:
     return statistics.mean(gains) > 3.2 * statistics.stdev(gains) / math.sqrt(len(gains))
 
 
+def sign_of(growth: list[float]) -> str:
+    """Hypothesis 3's answer, from how much larger the order's gain is in the deeper network, seed
+    by seed. A training that diverged leaves it undecided."""
+    zeros = [0.0] * len(growth)
+    if not all(map(math.isfinite, growth)):
+        return "undecided"
+    return (
+        "confirmed" if better(zeros, growth) else "wrong" if better(growth, zeros) else "undecided"
+    )
+
+
 def lowest(scores: Scores) -> Block:
     """The block with the lowest mean score."""
     return min(scores, key=lambda block: statistics.mean(scores[block]))
@@ -146,7 +162,8 @@ def optimizer_for(network: VariantNet, rate: float) -> torch.optim.Optimizer:
 
 
 def run_training(t: Training) -> dict:
-    """Train one network, and give its losses on the generations it is scored on."""
+    """Train one network, and give its losses on the generations it is scored on. The learning
+    check scores on the CPU, so that only the training differs between devices."""
     network = new_network(t.block, t.size, t.seed).to(t.device)
     optimizer = optimizer_for(network, t.rate)
     train(network, optimizer, _data, t.steps, BATCH, t.seed, t.device)
@@ -154,7 +171,8 @@ def run_training(t: Training) -> dict:
         for group in optimizer.param_groups:
             group["lr"] = t.rate / 10
         train(network, optimizer, _data, t.final_steps, BATCH, t.seed + 1000, t.device)
-    return score(network, SCORED_ON[t.scored_on], t.device)
+    scoring_device = "cpu" if t.scored_on == "check" else t.device
+    return score(network.to(scoring_device), SCORED_ON[t.scored_on], scoring_device)
 
 
 def score(network: VariantNet, generations: Iterable[int], device: str) -> dict:
@@ -272,8 +290,12 @@ class Experiment:
         threads = 1 if processes > 1 else 4
         with ProcessPoolExecutor(processes, context, start_worker, (self.run, threads)) as pool:
             jobs = {pool.submit(run_training, t): t for t in trainings}
-            for job in as_completed(jobs):
-                yield jobs[job], job.result()
+            try:
+                for job in as_completed(jobs):
+                    yield jobs[job], job.result()
+            except BaseException:  # Ctrl-C too: otherwise the workers would finish the queue
+                pool.terminate_workers()
+                raise
 
     def results(self, trainings: list[Training]) -> list[dict]:
         """The losses of trainings, running only those that the log doesn't have yet."""
@@ -363,7 +385,7 @@ class Experiment:
             block = Block(activation, before=True, pooling=True)
             for seeds in (range(3), range(6)):
                 trainings = [
-                    Training(block, SMALL, 0.001, s, self.durations.check_steps, 0, "tune", device)
+                    Training(block, SMALL, 0.001, s, self.durations.check_steps, 0, "check", device)
                     for device in ("cpu", "mps")
                     for s in seeds
                 ]
@@ -449,11 +471,10 @@ class Experiment:
                 scores[ORIGIN], scores[ORDER], small[ORIGIN], small[ORDER], strict=True
             )
         ]
-        zeros = [0.0] * len(growth)
-        grows, shrinks = better(zeros, growth), better(growth, zeros)
-        self.decide(hypothesis_3="confirmed" if grows else "wrong" if shrinks else "undecided")
+        answer = sign_of(growth)
+        self.decide(hypothesis_3=answer)
         swapped = Block(winner.activation, True, winner.pooling)
-        if grows and swapped not in scores:
+        if answer == "confirmed" and swapped not in scores:
             scores |= deep([swapped])
 
         speeds = self.cpu_speeds(list(scores), DEEP)
@@ -470,6 +491,31 @@ class Experiment:
         )
 
 
+def current_setup(smoke: bool) -> dict:
+    """What has to stay the same for trainings to be comparable: the mode, the code that trains
+    and PyTorch."""
+    root = Path(__file__).parents[3]
+    files = [Path(__file__), Path(__file__).with_name("blocks.py")]
+    for folder in ("src/ox_zero/ai/alphazero", "src/ox_zero_train"):
+        files += sorted((root / folder).glob("*.py"))
+    code = hashlib.sha256(b"".join(file.read_bytes() for file in files)).hexdigest()
+    return {"smoke": smoke, "code": code, "torch": torch.__version__}
+
+
+def check_setup(path: Path, setup: dict, accept_changes: bool) -> None:
+    """Stop if a log was last continued with another setup. Changed code or another PyTorch can be
+    accepted, but a smoke run never mixes with a real one."""
+    if not path.exists():
+        return
+    entries = [json.loads(line) for line in path.read_text().splitlines()]
+    last = [entry["setup"] for entry in entries if "setup" in entry][-1]
+    if last["smoke"] != setup["smoke"]:
+        raise SystemExit(f"{path} mixes a smoke run with a real one: use another folder")
+    changed = [name for name in setup if setup[name] != last[name]]
+    if changed and not accept_changes:
+        raise SystemExit(f"{' and '.join(changed)} changed since {path} was last continued")
+
+
 def main() -> None:
     """Read the arguments and run one part."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -477,13 +523,21 @@ def main() -> None:
     parser.add_argument("out", type=Path)
     parser.add_argument("part", type=int, choices=(1, 2, 3))
     parser.add_argument("--smoke", action="store_true")
+    parser.add_argument("--accept-changes", action="store_true")
     args = parser.parse_args()
+    setup = current_setup(args.smoke)
+    check_setup(args.out / "log.jsonl", setup, args.accept_changes)
     experiment = Experiment(args.run, args.out, SMOKE if args.smoke else Durations())
     commit = subprocess.run(
         ["git", "describe", "--always", "--dirty"], capture_output=True, text=True, check=True
     ).stdout.strip()
-    experiment.log(part=args.part, commit=commit, torch=torch.__version__, time=time.time())
-    [experiment.part_1, experiment.part_2, experiment.part_3][args.part - 1]()
+    experiment.log(part=args.part, commit=commit, setup=setup, time=time.time())
+    for name in (signal.SIGTERM, signal.SIGHUP):  # being killed also has to stop the workers
+        signal.signal(name, signal.default_int_handler)
+    try:
+        [experiment.part_1, experiment.part_2, experiment.part_3][args.part - 1]()
+    except KeyboardInterrupt:
+        raise SystemExit("stopped: start the same part again to continue") from None
     experiment.log(part=args.part, ended=time.time())
 
 
