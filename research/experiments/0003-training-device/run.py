@@ -4,7 +4,8 @@ Usage, from the repository's root, with origin's raw data in RUN and macmon inst
     uv run python research/experiments/0003-training-device/run.py RUN OUT [--smoke]
 
 OUT gets one JSON line per measurement in log.jsonl, and the computer's temperature and swapped
-memory every five seconds in thermal.jsonl. --smoke runs every part for a moment, to see that it works.
+memory every five seconds in thermal.jsonl.
+--smoke runs every part for a moment, to see that it works.
 """
 
 import argparse
@@ -48,7 +49,7 @@ class Durations:
     learning_steps: int = 1500
 
 
-SMOKE = Durations(1, 1, 1, 6, 2, 5)
+SMOKE = Durations(1, 1, 1, 12, 5, 5)
 
 
 # Decision rules
