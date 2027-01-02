@@ -1,0 +1,1 @@
+{"note": "The one loss of match-vs-mcts-1.jsonl (pair 80). The opening X 9,1 / O 8,0 is a forced loss for X (ring 1); mcts-1 lost it as X too.", "moves": [[9, 1], [8, 0], [6, 6], [10, 2]], "status": "o_wins", "players": {"X": "origin", "O": "mcts-1"}}

@@ -1,0 +1,1 @@
+{"note": "A typical win of match-vs-mcts-1.jsonl (pair 26): origin attacks and mcts-1 fails to defend.", "moves": [[9, 4], [7, 5], [9, 5], [5, 4], [5, 6], [1, 5], [0, 4], [0, 1], [2, 6]], "status": "x_wins", "players": {"X": "origin", "O": "mcts-1"}}
