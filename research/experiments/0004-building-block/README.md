@@ -10,8 +10,8 @@ Is there a better building block for the network than origin's? Origin's block i
 
 1. **Another activation is better than ReLU.** Wrong if none of the three is better at 4×16 (blocks × channels).
 2. **Global pooling is better than none,** because long games are decided by the whole board. Wrong if it isn't better at 4×16.
-3. **Activation before the convolution helps deeper networks more.** Confirmed if its gain at 8×16 is larger than at 4×16 by more than 3.2 standard errors, wrong if it is smaller by as much, and undecided in between.
-4. **Changes that help alone also help together.** Wrong if, of the eight combinations in part 2, another one is better than the one that holds exactly the changes that were better alone in part 1.
+3. **Activation before the convolution helps deeper networks more.** Tested on origin's block with only the order changed. Confirmed if the gain at 8×16 is larger than at 4×16 by more than 3.2 standard errors, wrong if it is smaller by as much, and undecided in between.
+4. **Changes that help alone also help together.** Wrong if, of the eight combinations in part 2, another one is better than the one that holds exactly the changes that were better alone in part 1, and is better again when both are trained with four new seeds.
 
 ## Method
 
@@ -20,10 +20,10 @@ Is there a better building block for the network than origin's? Origin's block i
 | Part | Origin | Alternatives |
 |---|---|---|
 | Activation, in the whole network | ReLU | leaky ReLU (slope 0.01), Swish, Mish |
-| Order | activation after each convolution and after the shortcut is added | batch norm and activation before each convolution, and once more after the last block |
-| Global pooling | none | in every second block |
+| Order | activation after each convolution and after the shortcut is added | batch norm and activation before each convolution of a block, and once more after the last block; the network's first convolution then has neither of its own |
+| Global pooling | none | in every second block (2, 4, …) |
 
-Global pooling takes each channel's mean and maximum over the board after the block's first convolution. A linear layer turns them into one number per channel, which is added to that channel on every cell.
+Global pooling works on the output of the block's first convolution, before the batch norm and activation that follow it, in both orders. It takes each channel's mean and maximum over the board, and a linear layer turns them into one number per channel, which is added to that channel on every cell.
 
 The variants live in this folder. If one wins, adding it to the engine is a change of its own.
 
@@ -50,27 +50,28 @@ Variants are compared seed by seed. One is **better** than another if the mean d
 
 The new activation with the lowest score, the other order and global pooling are each switched on or off. That makes eight combinations, of which part 1 has already trained four. All eight count even if a change didn't help alone, because it may help in company.
 
-The combination with the lowest mean score is the winner. If hypothesis 4 holds, nothing more is measured. If it doesn't, the choice of activation from part 1 may not hold either. The other two new activations are then trained with the winner's order and pooling, and the lowest score of all wins.
+The winner is the simplest combination that the one with the lowest mean score isn't better than: the one with the fewest changes, and among equals the one that evaluates more positions per second on the CPU. So no change is kept that hasn't shown that it helps. The speed of the new combinations is measured as in part 1.
+
+If hypothesis 4 holds, nothing more is measured. If it doesn't, the choice of activation from part 1 may not hold either. The other two new activations are then trained with the winner's order and pooling, and the winner is picked again by the same rule.
 
 ### Part 3: a deeper network, at 8×16
 
-Small networks can mislead, above all about the order, which is meant for deep ones. Only the depth changes, so a different result can't come from the width. Three blocks train with four seeds each, at their best learning rates from 4×16:
+Small networks can mislead, above all about the order, which is meant for deep ones. Only the depth changes, so a different result can't come from the width. These blocks train with four seeds each, at their own best learning rates from 4×16:
 
 - origin's block
-- the winner of part 2
-- the winner with the order swapped, at the rate of the same combination in part 2, or the winner's own rate if it wasn't trained there
+- origin's block with the order changed, which settles hypothesis 3
+- the winner of part 2, if it is neither of these
+- the winner with the order changed, only if hypothesis 3 is confirmed and the winner has origin's order; if it was never trained at 4×16, it gets its search for a learning rate there first
 
-If two of them are the same block, it trains once. If the winner is origin's block, hypothesis 3 is still tested by origin's block with the order swapped. Otherwise the gain of the order is measured between the winner and its swapped version, at both depths, and a swapped version that wasn't trained at 4×16 is trained there first.
-
-The speed of all three is measured as in part 1. 8×16 is a smaller network than 4×32, so 0003 asks for no further learning check.
+Their speed is measured as in part 1. 8×16 is a smaller network than 4×32, so 0003 asks for no further learning check.
 
 ### Runtime
 
 | Part | Estimate |
 |---|---|
 | 1 | 100 minutes |
-| 2 | 50 minutes, and 25 more if the activations are measured again |
-| 3 | 40 minutes |
+| 2 | 55 minutes, and 35 more if hypothesis 4 fails its first test and everything is measured again |
+| 3 | 40 minutes, and 15 more for a fourth block |
 
 A little over 3 hours in total, based on 0003's speeds for origin's block. Slower blocks and extra learning rates take longer. It is much longer than the usual hour because every comparison needs its own learning rate and several seeds, or chance would pick the winner. The parts are separate runs, so the computer is free between them, and part 2 or 3 can be changed or dropped after seeing the one before.
 
@@ -79,7 +80,7 @@ A little over 3 hours in total, based on 0003's speeds for origin's block. Slowe
 The block for #77 and #78 is chosen from part 3:
 
 1. Only a block that is better than origin's at 8×16 can replace it. Otherwise origin's stays.
-2. If both new blocks are better than origin's, the better of the two is chosen. If neither is better than the other, the one that evaluates more positions per second on the CPU is.
+2. If several are better than origin's, the one with the lowest score is chosen, or the fastest on the CPU among those that it isn't better than.
 3. If the chosen block evaluates positions more than 20% slower than origin's on the CPU, the loss alone can't say whether it pays off, and the choice waits for matches at equal time (#67).
 
 ### What the method can't show
