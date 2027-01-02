@@ -95,7 +95,7 @@ Four trainings side by side, all four counted together:
 | 4×16 | 23.2 (23.0–25.5) | 129.7 (129.6–130.8) |
 | 4×32 | 9.5 (9.5–9.8) | 40.4 (40.1–41.1) |
 
-**Preparing batches.** At 4×16 the GPU makes 95.5 whole steps per second and 119.3 without preparation. That is 10.5 ms against 8.4 ms, so preparation takes 2.1 ms, or 20% of the step. For larger networks it is lost in the variation between measurements.
+**Preparing batches.** At 4×16 the GPU makes 95.5 whole steps per second and 119.3 without preparation. That is 10.5 ms against 8.4 ms, so preparation takes 2.1 ms, or 20% of the step. This is probably too low, because the network-only measurement always came right after the whole-step one, on a hotter computer. At 6×64 and 10×128 the GPU was even slower without preparation in all six pairs, by up to 10%, which only such an effect can explain. At 4×16, an effect of 7% would bring the share to 25%.
 
 ### Long runs
 
@@ -108,7 +108,7 @@ The CPU was more than 30% slower in both kinds of setup, so only the GPU had lon
 
 ![Chip temperature, thermal pressure and training speed during the two long runs](heat.png)
 
-Neither was still slowing down noticeably at the end. Heat cost one training 8% of its speed and four side by side 25%. The chip gets cooler during the runs because macOS lowers its clock speeds.
+Neither was still slowing down noticeably at the end. One training ended 8% below its short measurement. Four side by side ended 25% below theirs: they held about 104 steps per second, 20% below, for over six minutes and then dropped suddenly to about 97. Swapped memory fell at the same moment, so something else on the computer may have caused that last part. The chip gets cooler during the runs because macOS lowers its clock speeds.
 
 ### Learning
 
@@ -132,17 +132,17 @@ The temperature log stops 31 minutes in, during the 6×64 measurements. `macmon`
 **Train on the GPU.** It is 4 to 5 times as fast at every size tested.
 
 1. **The GPU is at least twice as fast for large networks: confirmed.** It is 5.1 times as fast at 6×64 and 4.1 times at 10×128.
-2. **Preparing batches holds the GPU back for small networks: wrong by the limit set beforehand.** It takes 20% of the step at 4×16, and the limit was a quarter. The network-only measurement always came right after the whole-step one, on a slightly hotter computer, so the real share may be a little higher.
+2. **Preparing batches holds the GPU back for small networks: undecided.** The measured share at 4×16 is 20%, below the limit of a quarter, but the order of the measurements may hide enough to reach it. Either way, preparation takes at least about a fifth of the step.
 3. **Networks learn equally well on both: nothing speaks against it** at 4×16 with three seeds.
 
 What follows for later experiments with origin's block and batches of 256:
 
 - **One network:** the GPU.
-- **Many networks at 4×16:** four side by side on the GPU, which is 11% faster in total once hot.
+- **Many networks at 4×16:** four side by side on the GPU, which was 11% faster in total at the end of the long runs, and 18% before the sudden drop.
 - **Many networks at 4×32:** one after another on the GPU. Side by side is slower there.
 - **6×64 and larger:** the GPU, once the learning check has been repeated at that size.
 
 ## Observations
 
-- Side by side, the speed fell from about 104 to 97 steps per second in the seventh minute and didn't recover. Swapped memory fell at the same time, so something else on the computer may have been the cause rather than heat.
+- Measurements that are compared should take turns going first. Here only the devices did, not the whole step and the network alone.
 - Four CPU trainings with one thread each are only 15% faster in total than one with four threads.
