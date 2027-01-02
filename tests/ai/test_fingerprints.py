@@ -31,6 +31,28 @@ def test_every_engine_has_a_fingerprint_and_every_fingerprint_an_engine() -> Non
     assert files == set(ENGINES)
 
 
+def _same_play(answer: dict, recorded: dict) -> bool:
+    """Whether an answer matches the recorded one: exactly, except for the evaluation."""
+    if ("value" in answer) != ("value" in recorded):
+        return False
+    close = abs(answer.get("value", 0) - recorded.get("value", 0)) <= 1e-6
+    return close and answer | {"value": None} == recorded | {"value": None}
+
+
+def test_only_the_evaluation_may_differ_and_only_by_rounding() -> None:
+    # docs/engines/README.md#fingerprints: processors round a network's arithmetic differently.
+    case = {"best": "5,5", "value": 0.5, "line": ["5,5"], "visits": {"5,5": 9}}
+    assert _same_play(case, case)
+    assert _same_play(case | {"value": 0.5 + 1e-8}, case)
+    assert not _same_play(case | {"value": 0.5 + 1e-5}, case)
+    assert not _same_play(case | {"best": "5,6"}, case)
+    assert not _same_play(case | {"visits": {"5,5": 8}}, case)
+    refusal = {"sims": 1, "error": "unsupported_board"}
+    assert _same_play(refusal, refusal)
+    assert not _same_play(case, refusal)
+    assert not _same_play(refusal, case)
+
+
 @pytest.mark.parametrize("name", sorted(ENGINES))
 def test_the_engine_answers_as_its_fingerprint(name: str) -> None:
     recorded = json.loads((FINGERPRINTS / f"{name}.json").read_text())
@@ -38,7 +60,8 @@ def test_the_engine_answers_as_its_fingerprint(name: str) -> None:
     answer = _writer().answer
     for case in recorded["cases"]:
         inputs = (case["position"], case["moves"], case["seed"], case["sims"])
-        assert answer(ENGINES[name], *inputs) == case, f"{name} changed its answer to {inputs}"
+        now = answer(ENGINES[name], *inputs)
+        assert _same_play(now, case), f"{name} changed its answer to {inputs}: {now}"
 
 
 @pytest.mark.parametrize("name", sorted(ENGINES))

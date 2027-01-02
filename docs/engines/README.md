@@ -35,7 +35,7 @@ A network engine plays only the board size its network was trained for. Any othe
 
 ## Fingerprints
 
-Each engine has a fingerprint, `tests/fingerprints/<name>.json`: its answers to fixed positions, seeds and simulation counts, covering the opening, forced wins and small boards. A case on a board size the engine doesn't play, such as a small board for a network engine, records its `unsupported_board` refusal instead, so the fingerprint also pins which boards it refuses. A test replays every fingerprint and requires the same best move, evaluation, line of play and visit counts, so CI tells whether a change altered any engine's play.
+Each engine has a fingerprint, `tests/fingerprints/<name>.json`: its answers to fixed positions, seeds and simulation counts, covering the opening, forced wins and small boards. A case on a board size the engine doesn't play, such as a small board for a network engine, records its `unsupported_board` refusal instead, so the fingerprint also pins which boards it refuses. A test replays every fingerprint and requires the same best move, line of play and visit counts, and an evaluation within 10⁻⁶, because processors round a network's arithmetic differently. So CI tells whether a change altered any engine's play.
 
 A fingerprint is written once, when its engine is named:
 
